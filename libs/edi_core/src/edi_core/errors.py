@@ -54,6 +54,24 @@ class ErrorCode(StrEnum):
     TOO_SHORT = "TOO_SHORT"
     UNKNOWN_CODE = "UNKNOWN_CODE"
 
+    # The message is well formed, but doesn't make sense (listed by check_business_rules).
+    WRONG_LINE_AMOUNT = "WRONG_LINE_AMOUNT"
+    WRONG_LINE_TOTAL = "WRONG_LINE_TOTAL"
+    WRONG_TAX_AMOUNT = "WRONG_TAX_AMOUNT"
+    WRONG_INVOICE_TOTAL = "WRONG_INVOICE_TOTAL"
+    INVALID_DATE = "INVALID_DATE"
+    INVALID_GTIN = "INVALID_GTIN"
+    INVALID_GLN = "INVALID_GLN"
+    DUPLICATE_LINE_NUMBER = "DUPLICATE_LINE_NUMBER"
+    DESPATCHED_TOO_MUCH = "DESPATCHED_TOO_MUCH"
+
+
+class Severity(StrEnum):
+    """Whether an issue rejects the message or is only worth knowing."""
+
+    ERROR = "error"
+    WARNING = "warning"
+
 
 class SyntaxErrorCode(StrEnum):
     """The codes a CONTRL acknowledgement uses (data element 0085), as far as we need them.
@@ -114,6 +132,15 @@ CONTRL_CODES = MappingProxyType(
         ErrorCode.TOO_LONG: SyntaxErrorCode.ELEMENT_TOO_LONG,
         ErrorCode.TOO_SHORT: SyntaxErrorCode.ELEMENT_TOO_SHORT,
         ErrorCode.UNKNOWN_CODE: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.WRONG_LINE_AMOUNT: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.WRONG_LINE_TOTAL: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.WRONG_TAX_AMOUNT: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.WRONG_INVOICE_TOTAL: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.INVALID_DATE: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.INVALID_GTIN: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.INVALID_GLN: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.DUPLICATE_LINE_NUMBER: SyntaxErrorCode.DUPLICATE_DETECTED,
+        ErrorCode.DESPATCHED_TOO_MUCH: SyntaxErrorCode.INVALID_VALUE,
     }
 )
 
@@ -132,6 +159,7 @@ class Issue:
     """Element in the segment, counting from 1 after the tag. CONTRL counts the tag as 1."""
     component: int | None = None
     """Component in the element, counting from 1."""
+    severity: Severity = Severity.ERROR
 
     @property
     def syntax_error(self) -> SyntaxErrorCode:

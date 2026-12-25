@@ -79,9 +79,8 @@ def test_invalid_sample_gives_exactly_its_error(
 
 def test_every_code_has_a_sample() -> None:
     codes = list(ErrorCode)
-    assert set(codes[codes.index(E.UNSUPPORTED_MESSAGE) :]) <= {
-        code for code, *_ in EXPECTED.values()
-    }
+    syntax_codes = codes[codes.index(E.UNSUPPORTED_MESSAGE) : codes.index(E.WRONG_LINE_AMOUNT)]
+    assert set(syntax_codes) <= {code for code, *_ in EXPECTED.values()}
 
 
 @pytest.mark.parametrize(

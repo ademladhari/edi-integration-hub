@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 5, business rules.
+**Next:** step 6, serializer and CONTRL acknowledgements.
 
 ## Phase 1 – EDI core library
 
@@ -11,7 +11,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 2\. EDIFACT tokenizer
 - [x] 3\. Envelope checks
 - [x] 4\. Message specs and structure validation
-- [ ] 5\. Business rules
+- [x] 5\. Business rules
 - [ ] 6\. Serializer and CONTRL acknowledgements
 - [ ] 7\. Command-line tool
 
@@ -107,3 +107,18 @@ Run on 2026-12-25 in the same Linux VM, with Python 3.12.16.
 | Fuzz test with full validation | four properties, 15,000 examples each | Pass, no crash |
 | Tests notice bugs | fourteen bugs added one at a time, then removed | All caught |
 | Speed | 1,000 orders (0.6 MB) | Parse 0.39 s, validate 0.14 s |
+
+### Step 5 – Business rules
+
+Run on 2026-12-25 in the same Linux VM, with Python 3.12.16.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint and types | `make lint typecheck` | Pass |
+| Every rule has a passing and a failing sample | `make test` | Pass: 9 rules, 13 failing files, and the three valid documents break none |
+| Failing samples are valid syntax | `make test` | Pass, `validate` accepts all 13, so only the business rule catches them |
+| Switching a rule off in config changes the result | `make test` | Pass for all 13 files: off gives no issue, warning gives a warning |
+| Whole suite | `make test` | Pass, 324 tests, 99% coverage of `edi_core` |
+| Fuzz test, now including the business rules | 50,000 random and damaged files | Pass, no crash |
+| Tests notice bugs | eighteen bugs added one at a time, then removed | Seventeen caught; one showed a weak test, since fixed, and it is now caught |
+| Speed | 1,000 invoices | Business rules 0.13 s, syntax validation 0.16 s |

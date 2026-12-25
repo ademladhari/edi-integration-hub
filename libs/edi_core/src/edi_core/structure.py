@@ -1,4 +1,4 @@
-"""Checks the order and number of segments in a message.
+"""Checks the order and number of segments in a message, and sorts them into their groups.
 
 A message type is a list of places that must be walked from top to bottom, and some places are
 groups with a list of their own. For each segment, the walker looks for the next place that
@@ -15,10 +15,42 @@ from edi_core.tree import Message, Segment
 
 
 @dataclass(slots=True)
+class Group:
+    """One occurrence of a segment group, such as an order line with its quantity and price."""
+
+    number: int
+    """Group number in the message structure. 0 is the message itself."""
+    children: list["Segment | Group"] = field(default_factory=list)
+
+    def segments(self, tag: str) -> list[Segment]:
+        """Segments directly in this group, not in a group below it."""
+        return [c for c in self.children if isinstance(c, Segment) and c.tag == tag]
+
+    def groups(self, trigger: str) -> list["Group"]:
+        """Groups directly below this one that start with the given segment."""
+        return [c for c in self.children if isinstance(c, Group) and c.trigger.tag == trigger]
+
+    @property
+    def trigger(self) -> Segment:
+        """The segment that starts the group."""
+        first = self.children[0]
+        assert isinstance(first, Segment)
+        return first
+
+    def walk(self) -> Iterator["Group"]:
+        """This group and every group below it, in message order."""
+        yield self
+        for child in self.children:
+            if isinstance(child, Group):
+                yield from child.walk()
+
+
+@dataclass(slots=True)
 class _Level:
     """Where the walker stands in one list of places."""
 
     items: tuple[Item, ...]
+    group: Group
     index: int = 0
     count: int = 1
     """How often the current place has been used. A list is entered by its first segment."""
@@ -32,7 +64,17 @@ class _Walk:
 
 def check_structure(message: Message, structure: tuple[Item, ...]) -> list[Issue]:
     """Problems with segment order and repeats, for a message whose type is known."""
-    walk = _Walk([_Level(structure)])
+    return _walk(message, structure)[1]
+
+
+def group_segments(message: Message, structure: tuple[Item, ...]) -> Group:
+    """The message as a tree of groups. Segments that have no legal place are left out."""
+    return _walk(message, structure)[0]
+
+
+def _walk(message: Message, structure: tuple[Item, ...]) -> tuple[Group, list[Issue]]:
+    root = Group(0, [message.header])
+    walk = _Walk([_Level(structure, root)])
     known_tags = set(_tags(structure))
     last = message.header
     for segment in message.segments[1:]:
@@ -49,13 +91,12 @@ def check_structure(message: Message, structure: tuple[Item, ...]) -> list[Issue
         last = segment
 
     if message.trailer:
-        return walk.issues
+        return root, walk.issues
     # Without UNT nothing marks the end, so check here what is still missing. The envelope
     # check already reports UNT itself.
     for level in reversed(walk.levels):
         _report_missing(walk, level.items[level.index + 1 :], last, "the end")
-    walk.issues = [issue for issue in walk.issues if issue.tag != "UNT"]
-    return walk.issues
+    return root, [issue for issue in walk.issues if issue.tag != "UNT"]
 
 
 def _take(walk: _Walk, segment: Segment) -> bool:
@@ -84,7 +125,11 @@ def _move(walk: _Walk, depth: int, index: int, segment: Segment) -> None:
         level.index, level.count = index, 1
     item = level.items[index]
     if isinstance(item, GroupItem):
-        walk.levels.append(_Level(item.items))
+        group = Group(item.number, [segment])
+        level.group.children.append(group)
+        walk.levels.append(_Level(item.items, group))
+    else:
+        level.group.children.append(segment)
 
 
 def _report_missing(walk: _Walk, passed: tuple[Item, ...], segment: Segment, before: str) -> None:

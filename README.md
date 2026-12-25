@@ -4,8 +4,8 @@ A small, working EDI hub. It receives UN/EDIFACT D.96A orders, despatch advices 
 from trading partners over SFTP, validates them, converts them to JSON for an ERP, sends
 acknowledgements back, and recovers from failures.
 
-**Status: in development.** The EDIFACT parser and the syntax validation for ORDERS,
-DESADV and INVOIC work; business rules and the services around them are not built yet. [PLAN.md](PLAN.md) has the
+**Status: in development.** The EDIFACT parser, the syntax validation and the business
+rules for ORDERS, DESADV and INVOIC work. Acknowledgements and the services are not built yet. [PLAN.md](PLAN.md) has the
 full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.

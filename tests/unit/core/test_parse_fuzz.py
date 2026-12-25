@@ -1,15 +1,31 @@
 """Property tests: whatever the bytes, parse gives a tree or an EdifactSyntaxError."""
 
+from datetime import date
 from pathlib import Path
 
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from edi_core import Directory, EdifactSyntaxError, Interchange, load_directory, parse, validate
+from edi_core import (
+    DEFAULT_RULES,
+    Directory,
+    EdifactSyntaxError,
+    Interchange,
+    check_business_rules,
+    load_directory,
+    parse,
+    read_ordered_quantities,
+    validate,
+)
 
 ROOT = Path(__file__).parents[3]
+TODAY = date(2026, 12, 25)
 DIRECTORY: Directory = load_directory(ROOT / "specs" / "d96a")
-ORDER = (ROOT / "tests" / "samples" / "valid" / "messages" / "orders.edi").read_bytes()
+MESSAGES = ROOT / "tests" / "samples" / "valid" / "messages"
+ORDER, DESPATCH, INVOICE = (
+    (MESSAGES / f"{name}.edi").read_bytes() for name in ("orders", "desadv", "invoic")
+)
+ORDERED = read_ordered_quantities(parse(ORDER), DIRECTORY)
 
 SAMPLE = (
     b"UNA:+.? '\r\nUNB+UNOY:3+SENDER+RECEIVER+261225:1200+REF1'\r\n"
@@ -35,6 +51,7 @@ def check(data: bytes) -> None:
     else:
         assert_positions(interchange, data)
         validate(interchange, DIRECTORY)
+        check_business_rules(interchange, DIRECTORY, DEFAULT_RULES, TODAY, ORDERED)
         position = interchange.header.position
     assert position.segment >= 1
     assert position.line >= 1
@@ -66,9 +83,16 @@ def test_damaged_sample_never_crashes(start: int, removed: int, inserted: bytes)
     check(SAMPLE[:start] + inserted + SAMPLE[start + removed :])
 
 
-@given(st.integers(0, len(ORDER)), st.integers(0, 40), st.binary(max_size=12))
-def test_damaged_order_never_crashes(start: int, removed: int, inserted: bytes) -> None:
-    check(ORDER[:start] + inserted + ORDER[start + removed :])
+@given(
+    st.sampled_from([ORDER, DESPATCH, INVOICE]),
+    st.integers(0, 1200),
+    st.integers(0, 40),
+    st.one_of(st.binary(max_size=12), st.text("0123456789+:'?-.,A", max_size=20).map(str.encode)),
+)
+def test_damaged_document_never_crashes(
+    data: bytes, start: int, removed: int, inserted: bytes
+) -> None:
+    check(data[:start] + inserted + data[start + removed :])
 
 
 TEXT = st.text(st.characters(codec="utf-8"), max_size=8)

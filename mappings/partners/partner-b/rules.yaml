@@ -1,0 +1,8 @@
+# Business rules for partner B. Anything not named here keeps its default.
+rules:
+  # Their system rounds each unit price before it multiplies.
+  line-amount: {tolerance: 0.05}
+  # Loads by weight, so a delivery may exceed the order a little.
+  despatched-quantity: {level: warning, tolerance_percent: 5}
+  # Still sends some old item numbers that fail the check.
+  gtin-check-digit: warning

@@ -1,0 +1,12 @@
+# Business rules for partner A, spelled out in full. These are the defaults.
+# level: error rejects the message, warning only records it, off skips the rule.
+rules:
+  line-amount: {level: error, tolerance: 0.01}
+  line-total: {level: error, tolerance: 0.01}
+  tax-amount: {level: error, tolerance: 0.01}
+  invoice-total: {level: error, tolerance: 0.01}
+  dates: {level: error, max_days_ahead: 365}
+  gtin-check-digit: error
+  gln-check-digit: error
+  duplicate-line-number: error
+  despatched-quantity: {level: error, tolerance_percent: 0}

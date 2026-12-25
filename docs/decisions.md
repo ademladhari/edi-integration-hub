@@ -193,3 +193,55 @@ Source: the UNECE D.96A download (`d96a.zip`, SHA-256 `1f94c766…`), and nothin
   ones for every level, which is also what the plan says. A file that needs others can send UNA.
 - `tests/samples/valid/envelope` holds files with a sound envelope only. Their short messages lack
   segments that step 4 requires.
+
+## Step 5 – Business rules
+
+The meaning of every code used in the rules comes from the D.96A code lists, and a test compares them.
+
+### A rule only speaks when it is sure
+
+- **What:** if a value is missing or can't be interpreted, the rule stays silent. Examples are a
+  line with only a gross price, or an unknown date format.
+- **Why:** rejecting a good order costs a partner more than passing one that couldn't be checked.
+  Values that must be present are the syntax check's job.
+
+### Nine rules, not eight
+
+- **What:** the invoice total (taxable amounts plus taxes) is a rule of its own, next to the line
+  total and the taxes.
+- **Why:** the plan names the "message total", and an invoice has two: 79 for all lines and 77 for
+  the amount to pay. Partners may need different tolerances for them.
+- **Not checked:** control totals in CNT. The plan doesn't ask for it.
+
+### Prices
+
+- Only the net price (AAA) is used. The code list says that it already includes allowances and
+  charges, as the line amount (203) does.
+- The price basis is respected, so 89 per 100 pieces works.
+
+### Date formats come from the code list
+
+- **What:** the names in list 2379, such as `CCYYMMDD`, are turned into parsing rules.
+- **Why:** no format table is typed by hand. Formats without a year, or with weeks or quarters,
+  are not judged.
+
+### Partner settings
+
+- **Where:** `mappings/partners/<partner>/rules.yaml`, next to the mappings of step 12, so adding a
+  partner stays one folder.
+- **Defaults:** every rule is on and rejects. A file names only what differs.
+- **Strictness:** an unknown rule or setting is an error, because a typo would otherwise leave a
+  rule on (or off) without anyone noticing.
+
+### The caller provides today's date and the open orders
+
+- **What:** `check_business_rules` takes both as arguments.
+- **Why:** the library stays free of clocks and databases, so tests give the same result every day.
+- **For step 11:** pass the quantities that are still open, so that several partial deliveries
+  can't exceed the order together.
+
+### Business errors in CONTRL
+
+- **What:** they map to code 12 (invalid value), and duplicates to 26.
+- **Why:** the plan rejects them with a negative CONTRL. Strictly, CONTRL is about syntax, and
+  larger partners would expect an APERAK message for these. That is out of scope here.
