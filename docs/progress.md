@@ -3,12 +3,12 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** finish step 1 (first push turns CI green), then step 2.
+**Next:** step 3, envelope checks.
 
 ## Phase 1 – EDI core library
 
-- [ ] 1\. Repo skeleton and CI *(built and passing locally, waiting for the first CI run)*
-- [ ] 2\. EDIFACT tokenizer
+- [x] 1\. Repo skeleton and CI
+- [x] 2\. EDIFACT tokenizer
 - [ ] 3\. Envelope checks
 - [ ] 4\. Message specs and structure validation
 - [ ] 5\. Business rules
@@ -60,4 +60,18 @@ Run on 2026-12-25 in a Linux VM on Adem's laptop, with uv 0.13.9 and Python 3.12
 | Secret scan | `gitleaks git --redact .` | No leaks; a planted fake key was caught |
 | Workflow file | `actionlint` | No problems |
 | Commit hooks | `pre-commit run --all-files` | All pass except the gitleaks hook, **not run yet:** it downloads Go, which the sandbox blocks |
-| First push turns CI green | GitHub Actions | **Not run yet:** needs the GitHub repo and a push |
+| First push turns CI green | GitHub Actions, commit `d5898de` | Pass: [run 51851689953](https://github.com/ademladhari/edi-integration-hub/actions/runs/51851689953) |
+
+### Step 2 – EDIFACT tokenizer
+
+Run on 2026-12-25 in the same Linux VM (4 cores), with Python 3.12.16.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint and types | `make lint typecheck` | Pass |
+| Unit tests: separators, escapes, empty elements, line breaks, BOM | `make test` | Pass, 82 tests, 100% coverage of `edi_core` |
+| Fuzz test: a tree or a structured error, never a crash | `make test` (100 examples per property) | Pass |
+| Longer fuzz run | the same four properties, 15,000 examples each | Pass, no crash |
+| Tests notice bugs | nine bugs added one at a time, then removed | Eight caught; the ninth showed a missing test (data after UNZ), since added |
+| Speed | parse 1,000 messages (1.4 MB, 82,000 segments) | 0.6 s |
+| Hostile input | 1 MB and 2 MB files built to be slow | Time doubles with size, 0.26 s at worst |

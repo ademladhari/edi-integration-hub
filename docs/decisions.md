@@ -52,3 +52,47 @@ Choices that aren't in [PLAN.md](../PLAN.md), and approaches that failed. Newest
 
 - **What:** the two pictures in the original plan were redrawn as Mermaid in `PLAN.md`.
 - **Why:** the Markdown export drops them, and Mermaid shows on GitHub and can be compared in diffs.
+
+## Step 2 – EDIFACT tokenizer
+
+Sources: the [UNA segment description](https://service.gefeg.com/jwg1/Current/se/se13.htm) of the
+EDIFACT syntax group (JSWG), and GS1's
+[code list for data element 0001](https://gs1.org/sites/gs1/files/docs/eancom/ean02s4/part3/dc1.htm).
+The UNECE site refused an automated download of its own syntax text.
+
+### Split bytes first, decode text second
+
+- **What:** the tokenizer works on bytes, and each value is decoded afterwards.
+- **Why:** the character set is named inside UNB, so it isn't known until the file has been split.
+  Byte offsets for error messages also stay exact.
+- **Limit:** UNOX (ISO 2022) is refused, because its bytes can look like separators.
+
+### Unreadable files raise, wrong files don't
+
+- **What:** `parse` stops with one `EdifactSyntaxError` when no tree can be built. A missing UNT, UNE
+  or UNZ leaves `None` in the tree instead.
+- **Why:** the envelope checks (step 3) can then report every problem in a readable file at once.
+- **Rejected:** collecting errors in the tokenizer. After an unterminated segment or a bad UNA,
+  later errors would mostly be noise.
+
+### One interchange per file
+
+- **What:** a second UNB in the same file is an error.
+- **Why:** a file maps to one database row and one acknowledgement, which keeps duplicate checks
+  simple. EDIFACT itself allows several, so a real hub might split them at intake.
+
+### Tolerated and refused
+
+- Blanks and line breaks between segments are skipped. Inside a value they are kept as data.
+- Lower case text is accepted under UNOA, which officially allows capitals only.
+- UNOY is read as UTF-8, the usual practice. The code list only says "ISO 10646-1 octet".
+- Syntax version 4 repetition separators are stored but not split. D.96A partners normally use
+  version 3, where that position is reserved.
+- A tag with components (`XYZ:1`, explicit nesting) is refused.
+
+### Open point for step 4: the default decimal mark
+
+- **What:** without UNA, the tree says `.`, as the plan does.
+- **Why it's open:** sources disagree. GS1 gives `.`, other descriptions of versions 1 to 3 give
+  `,`, and version 4 tells the reader to ignore this position. Number checks should probably
+  accept both when there is no UNA.
