@@ -157,8 +157,8 @@ def read_ordered_quantities(
 
 
 def _tree(message: Message, directory: Directory) -> Group | None:
-    structure = directory.messages.get(message.header.value(2))
-    return group_segments(message, structure) if structure else None
+    spec = directory.messages.get(message.header.value(2))
+    return group_segments(message, spec.structure) if spec else None
 
 
 def _check_envelope(

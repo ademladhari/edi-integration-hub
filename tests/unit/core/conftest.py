@@ -11,4 +11,4 @@ ROOT = Path(__file__).parents[3]
 
 @pytest.fixture(scope="session")
 def directory() -> Directory:
-    return load_directory(ROOT / "specs" / "d96a")
+    return load_directory(ROOT / "specs")

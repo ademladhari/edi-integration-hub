@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 6, serializer and CONTRL acknowledgements.
+**Next:** step 7, command-line tool.
 
 ## Phase 1 – EDI core library
 
@@ -12,7 +12,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 3\. Envelope checks
 - [x] 4\. Message specs and structure validation
 - [x] 5\. Business rules
-- [ ] 6\. Serializer and CONTRL acknowledgements
+- [x] 6\. Serializer and CONTRL acknowledgements
 - [ ] 7\. Command-line tool
 
 ## Phase 2 – Pipeline services
@@ -122,3 +122,20 @@ Run on 2026-12-25 in the same Linux VM, with Python 3.12.16.
 | Fuzz test, now including the business rules | 50,000 random and damaged files | Pass, no crash |
 | Tests notice bugs | eighteen bugs added one at a time, then removed | Seventeen caught; one showed a weak test, since fixed, and it is now caught |
 | Speed | 1,000 invoices | Business rules 0.13 s, syntax validation 0.16 s |
+
+### Step 6 – Serializer and CONTRL acknowledgements
+
+Run on 2026-12-26 in the same Linux VM, with Python 3.12.16.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint and types | `make lint typecheck` | Pass |
+| Round trip: write, read, compare | `make test` | Pass, 1,000 random files with random separators and all 13 character sets |
+| Longer round trip | the same property, 20,000 examples | Pass |
+| Generated CONTRL passes our own validator | `make test` | Pass for every sample that can be answered |
+| pydifact reads every valid sample the same | `make test` | Pass, 7 files, same tags and values |
+| Valid samples are written back unchanged | `make test` | Pass, byte for byte |
+| Whole suite | `make test` | Pass, 444 tests, 99% coverage of `edi_core` |
+| Fuzz test, now including the answer | 30,000 random and damaged files | Pass, no crash |
+| Tests notice bugs | fifteen bugs added one at a time, then removed | All caught |
+| Speed | 1,000 orders parsed and answered | 0.31 s |

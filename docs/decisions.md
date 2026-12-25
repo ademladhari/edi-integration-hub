@@ -245,3 +245,54 @@ The meaning of every code used in the rules comes from the D.96A code lists, and
 - **What:** they map to code 12 (invalid value), and duplicates to 26.
 - **Why:** the plan rejects them with a negative CONTRL. Strictly, CONTRL is about syntax, and
   larger partners would expect an APERAK message for these. That is out of scope here.
+
+## Step 6 – Serializer and CONTRL acknowledgements
+
+Sources: the [reporting rules](https://service.gefeg.com/jwg1/Archive/v3/mt/m01.htm),
+[structure](https://service.gefeg.com/jwg1/Archive/v3/mt/m31.htm) and segments of CONTRL from the
+EDIFACT syntax group, and GS1's [CONTRL guide](https://www.gs1.org/sites/default/files/docs/eancom/s3/contrl.pdf)
+for the version (D.3) and as a second source for the structure.
+
+### CONTRL is described by hand, in its own folder
+
+- **What:** `specs/syntax3/CONTRL.yaml` is typed from the pages above, in the format of the
+  generated files.
+- **Why:** CONTRL belongs to the syntax standard, and the D.96A zip only lists its name and codes.
+  Keeping it apart means `make specs` still reproduces `specs/d96a` exactly.
+
+### The writer works out every trailer
+
+- **What:** counts and references in UNT, UNE and UNZ come from the content, never from the tree.
+- **Why:** a wrong count can't be written, not even by mistake.
+- **Also:** empty values at the end are dropped, as sections 6.4 and 7 of the syntax rules ask.
+
+### An answer checks itself before it leaves
+
+- **What:** `acknowledge` writes the CONTRL, reads it back and validates it.
+- **Why:** an invalid answer would confuse a partner more than no answer.
+
+### Some files can't be answered
+
+- **What:** CONTRL must repeat the sender, recipient and reference of the file. If UNB can't be read
+  or lacks one of them, `acknowledge` raises an error and no answer is made.
+- **Why:** the rules say such errors must be reported by other means.
+- **For step 11:** the message still becomes REJECTED, and an operator has to tell the partner.
+
+### A message without a reference rejects the whole file
+
+- **What:** if UNH or UNG lacks the values that UCM or UCF must repeat, the error goes into UCI.
+- **Why:** there is no valid way to report it at its own level, and staying silent would mean
+  acceptance.
+
+### What is and isn't reported
+
+- Accepted messages are not listed: action 7 accepts whatever isn't rejected explicitly.
+- UCI, UCF and UCM have room for one error each, so the first one is reported. Errors inside a
+  message are all listed, up to the 999 segments and 99 values that CONTRL allows.
+- Warnings are not reported. They don't change the outcome, and partners would take them for errors.
+- CONTRL is never answered with CONTRL, so two systems can't keep answering each other.
+
+### pydifact is a test dependency only
+
+- **What:** it reads every valid sample, and the tags and values must match ours.
+- **Why:** our writer and parser could share a misunderstanding. An independent parser would show it.

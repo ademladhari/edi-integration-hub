@@ -28,13 +28,13 @@ def legal_messages(draw: st.DrawFn, structure: tuple[Item, ...]) -> Message:
     return Message(segments[0], tuple(segments[1:-1]), segments[-1])
 
 
-@pytest.mark.parametrize("name", ["DESADV", "INVOIC", "ORDERS"])
+@pytest.mark.parametrize("name", ["CONTRL", "DESADV", "INVOIC", "ORDERS"])
 @settings(suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large], deadline=None)
 @given(data=st.data())
 def test_legal_messages_have_no_structure_issues(
     name: str, data: st.DataObject, directory: Directory
 ) -> None:
-    structure = directory.messages[name]
+    structure = directory.messages[name].structure
     message = data.draw(legal_messages(structure))
     issues = check_structure(message, structure)
     assert [str(issue) for issue in issues] == [], [segment.tag for segment in message.segments]

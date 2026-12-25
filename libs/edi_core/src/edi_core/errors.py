@@ -160,6 +160,8 @@ class Issue:
     component: int | None = None
     """Component in the element, counting from 1."""
     severity: Severity = Severity.ERROR
+    after: int | None = None
+    """For a missing segment, the number of the last segment before the gap."""
 
     @property
     def syntax_error(self) -> SyntaxErrorCode:

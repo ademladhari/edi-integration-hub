@@ -1,7 +1,7 @@
 """The official rules in memory: segments, their elements, code lists and message structures.
 
-`load_directory` reads the YAML files that `make specs` generated. It is the only place in the
-library that opens files.
+`load_directory` reads the YAML files in specs/. It is the only place in the library that opens
+files.
 """
 
 import re
@@ -92,40 +92,48 @@ type Item = SegmentItem | GroupItem
 
 
 @dataclass(frozen=True, slots=True)
-class Directory:
-    """Everything the validator needs from one version of the UN/EDIFACT directory."""
+class MessageSpec:
+    """One message type, such as ORDERS D.96A."""
 
+    name: str
     version: str
     release: str
+    structure: tuple[Item, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Directory:
+    """Everything the validator needs: a UN/EDIFACT directory, and the CONTRL message."""
+
     segments: Mapping[str, SegmentSpec]
     """Business segments and service segments (UNB, UNH, ...) together."""
     codes: Mapping[str, Mapping[str, str]]
     """Allowed codes and their names, per data element that has a list."""
-    messages: Mapping[str, tuple[Item, ...]]
+    messages: Mapping[str, MessageSpec]
 
 
-def load_directory(folder: Path) -> Directory:
-    """Read a generated folder such as specs/d96a."""
+def load_directory(specs: Path, release: str = "d96a") -> Directory:
+    """Read the specs folder: one generated directory, and the CONTRL message beside it."""
+    folder = specs / release
+    contrl = _read(specs / "syntax3" / "CONTRL.yaml")
     composites = _read(folder / "composites.yaml")
-    service = {
-        tag: _segment(tag, entry, {}) for tag, entry in _read(folder / "service.yaml").items()
-    }
-    business = {
-        tag: _segment(tag, entry, composites)
-        for tag, entry in _read(folder / "segments.yaml").items()
-    }
+    service = _read(folder / "service.yaml") | contrl["segments"]
+    segments = {tag: _segment(tag, entry, {}) for tag, entry in service.items()}
+    for tag, entry in _read(folder / "segments.yaml").items():
+        segments[tag] = _segment(tag, entry, composites)
+
     codes = {ref: MappingProxyType(names) for ref, names in _read(folder / "codes.yaml").items()}
     messages = {
-        path.stem: _items(_read(path)["structure"])
+        path.stem: MessageSpec(
+            path.stem, "D", release[1:].upper(), _items(_read(path)["structure"])
+        )
         for path in sorted((folder / "messages").glob("*.yaml"))
     }
-    release = re.fullmatch(r"d(\d\d[ab])", folder.name)
-    if release is None or not messages:
-        raise ValueError(f"{folder} is not a generated directory folder")
+    messages[contrl["message"]] = MessageSpec(
+        contrl["message"], contrl["version"], contrl["release"], _items(contrl["structure"])
+    )
     return Directory(
-        version="D",
-        release=release[1].upper(),
-        segments=MappingProxyType(business | service),
+        segments=MappingProxyType(segments),
         codes=MappingProxyType(codes),
         messages=MappingProxyType(messages),
     )

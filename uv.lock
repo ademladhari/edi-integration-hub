@@ -248,6 +248,7 @@ dev = [
     { name = "hypothesis" },
     { name = "mypy" },
     { name = "pre-commit" },
+    { name = "pydifact" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
@@ -268,6 +269,7 @@ dev = [
     { name = "hypothesis", specifier = ">=6.179" },
     { name = "mypy", specifier = ">=2.5" },
     { name = "pre-commit", specifier = ">=4.7" },
+    { name = "pydifact", specifier = ">=0.2.3" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-cov", specifier = ">=7.1" },
     { name = "ruff", specifier = ">=0.17.8" },
@@ -635,6 +637,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/3a/c3/6965c2690ddce885ec75121572d065a5b94c5a5d8d3e657927ecda9fd715/pre_commit-4.7.0.tar.gz", hash = "sha256:1f3deee12b914c8fa184bd2b5953391c2e4f36763e403d4a23dc9983fa7c6e86", size = 198120, upload-time = "2026-10-12T20:45:40.32Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/eb/83/ce0a196e4f7b20b11ce3aa1fc72fb973f64b7628d51c1b8aebad37fb7f81/pre_commit-4.7.0-py2.py3-none-any.whl", hash = "sha256:2e229038ad3656081b70c27913157e4b636ef306f643f024a8a8e3f0f7b2f877", size = 226261, upload-time = "2026-10-12T20:45:38.858Z" },
+]
+
+[[package]]
+name = "pydifact"
+version = "0.2.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/1a/9759525a838990f3a34420a741bdb6f2e69796003f345a23140b2e2ad1f5/pydifact-0.2.3.tar.gz", hash = "sha256:fb68b9aa4c95f3ee360849d762ae662f3355b88a7781229d875976d1509bcda3", size = 43329, upload-time = "2026-04-10T07:04:15.888Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/03/13/4728fafa1d8314c9421f3a1299ebc33aa971ab69377a13e14c8949d7daba/pydifact-0.2.3-py3-none-any.whl", hash = "sha256:6a4f00dbeba9906808ee29fe54473cc2acc891ecab18d7e3abfbbe7c8f6231fc", size = 42520, upload-time = "2026-04-10T07:04:14.248Z" },
 ]
 
 [[package]]

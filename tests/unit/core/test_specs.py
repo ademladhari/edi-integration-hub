@@ -8,6 +8,7 @@ from types import ModuleType
 import pytest
 
 from edi_core import Directory, SyntaxErrorCode, load_directory
+from edi_core.contrl import ACCEPTED, REJECTED
 from edi_core.envelope import MANDATORY
 from edi_core.errors import CONTRL_CODES
 from edi_core.specs import Format, GroupItem
@@ -78,7 +79,7 @@ def test_segment_matches_the_official_text(tag: str, directory: Directory) -> No
 
 
 def test_order_structure_matches_the_official_table(directory: Directory) -> None:
-    structure = directory.messages["ORDERS"]
+    structure = directory.messages["ORDERS"].structure
     assert [item.tag for item in structure[:7]] == ["UNH", "BGM", "DTM", "PAI", "ALI", "IMD", "FTX"]
     lines = next(item for item in structure if isinstance(item, GroupItem) and item.number == 25)
     assert (lines.tag, lines.mandatory, lines.max) == ("LIN", False, 200_000)
@@ -100,6 +101,8 @@ def test_code_lists_keep_leading_zeros_names_and_deletions(directory: Directory)
 def test_contrl_codes_exist_in_the_official_list(directory: Directory) -> None:
     assert {str(code) for code in SyntaxErrorCode} <= directory.codes["0085"].keys()
     assert set(CONTRL_CODES.values()) == set(SyntaxErrorCode)
+    assert directory.codes["0083"][REJECTED] == "This level and all lower levels rejected"
+    assert directory.codes["0083"][ACCEPTED].startswith("This level acknowledged")
 
 
 def test_envelope_rules_match_the_official_service_segments(directory: Directory) -> None:
@@ -149,10 +152,8 @@ def test_generator_refuses_another_file(tmp_path: Path) -> None:
         generator.generate(other)
 
 
-def test_loading_checks_the_folder_and_the_formats(tmp_path: Path) -> None:
+def test_loading_needs_a_specs_folder_and_known_formats(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="not a format"):
         Format.from_text("x..3")
-    for name in ("composites", "service", "segments", "codes"):
-        (tmp_path / f"{name}.yaml").write_text("{}")
-    with pytest.raises(ValueError, match="not a generated directory folder"):
+    with pytest.raises(FileNotFoundError):
         load_directory(tmp_path)

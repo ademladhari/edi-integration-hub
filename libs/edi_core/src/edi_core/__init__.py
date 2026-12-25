@@ -1,5 +1,6 @@
 """EDIFACT parser, validator, serializer and acknowledgements, with no I/O."""
 
+from edi_core.contrl import AcknowledgementError, acknowledge
 from edi_core.envelope import check_envelope
 from edi_core.errors import (
     EdifactSyntaxError,
@@ -9,7 +10,7 @@ from edi_core.errors import (
     Severity,
     SyntaxErrorCode,
 )
-from edi_core.parser import parse
+from edi_core.parser import parse, read_header
 from edi_core.rules import (
     DEFAULT_RULES,
     RuleSettings,
@@ -17,6 +18,7 @@ from edi_core.rules import (
     read_ordered_quantities,
     read_rule_settings,
 )
+from edi_core.serializer import SerializeError, serialize
 from edi_core.specs import Directory, load_directory
 from edi_core.tree import (
     Element,
@@ -30,6 +32,7 @@ from edi_core.validator import validate
 
 __all__ = [
     "DEFAULT_RULES",
+    "AcknowledgementError",
     "Directory",
     "EdifactSyntaxError",
     "Element",
@@ -41,14 +44,18 @@ __all__ = [
     "Position",
     "RuleSettings",
     "Segment",
+    "SerializeError",
     "ServiceChars",
     "Severity",
     "SyntaxErrorCode",
+    "acknowledge",
     "check_business_rules",
     "check_envelope",
     "load_directory",
     "parse",
+    "read_header",
     "read_ordered_quantities",
     "read_rule_settings",
+    "serialize",
     "validate",
 ]

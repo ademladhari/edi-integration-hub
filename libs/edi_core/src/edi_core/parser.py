@@ -38,6 +38,16 @@ def parse(data: bytes) -> Interchange:
     )
 
 
+def read_header(data: bytes) -> Segment | None:
+    """The UNB segment alone, for answering a file that `parse` refuses. None if unreadable."""
+    try:
+        chars, _, start = read_service_chars(data)
+        first = next(split_segments(data, chars, start), None)
+        return _decode(first, PYTHON_CODECS[_read_charset(first)]) if first else None
+    except EdifactSyntaxError:
+        return None
+
+
 def _read_charset(first: RawSegment) -> str:
     if first.tag != "UNB":
         raise EdifactSyntaxError(

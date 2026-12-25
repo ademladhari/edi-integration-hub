@@ -9,8 +9,6 @@ from edi_core.specs import Directory
 from edi_core.structure import check_structure
 from edi_core.tree import Interchange, Message, Segment
 
-CONTROLLING_AGENCY = "UN"
-
 
 def validate(interchange: Interchange, directory: Directory) -> tuple[Issue, ...]:
     """Every syntax problem in the file, in file order. Empty when it is valid."""
@@ -46,8 +44,8 @@ def _check_message(message: Message, directory: Directory, marks: str) -> Iterat
     name, version, release, agency = (header.value(2, part) for part in range(1, 5))
     if not name.strip():
         return  # reported by the envelope check, and there is nothing to compare with
-    supported = (directory.version, directory.release, CONTROLLING_AGENCY)
-    if name not in directory.messages or (version, release, agency) != supported:
+    spec = directory.messages.get(name)
+    if spec is None or (version, release, agency) != (spec.version, spec.release, "UN"):
         yield Issue(
             ErrorCode.UNSUPPORTED_MESSAGE,
             f"message type {':'.join((name, version, release, agency))[:40]} is not supported",
@@ -56,7 +54,7 @@ def _check_message(message: Message, directory: Directory, marks: str) -> Iterat
             element=2,
         )
         return
-    yield from check_structure(message, directory.messages[name])
+    yield from check_structure(message, spec.structure)
     for segment in message.body:
-        if spec := directory.segments.get(segment.tag):
-            yield from check_content(segment, spec, directory.codes, marks)
+        if segment_spec := directory.segments.get(segment.tag):
+            yield from check_content(segment, segment_spec, directory.codes, marks)

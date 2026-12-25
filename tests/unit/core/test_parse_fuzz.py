@@ -1,6 +1,7 @@
 """Property tests: whatever the bytes, parse gives a tree or an EdifactSyntaxError."""
 
-from datetime import date
+import contextlib
+from datetime import date, datetime
 from pathlib import Path
 
 from hypothesis import example, given
@@ -8,9 +9,11 @@ from hypothesis import strategies as st
 
 from edi_core import (
     DEFAULT_RULES,
+    AcknowledgementError,
     Directory,
     EdifactSyntaxError,
     Interchange,
+    acknowledge,
     check_business_rules,
     load_directory,
     parse,
@@ -20,7 +23,7 @@ from edi_core import (
 
 ROOT = Path(__file__).parents[3]
 TODAY = date(2026, 12, 25)
-DIRECTORY: Directory = load_directory(ROOT / "specs" / "d96a")
+DIRECTORY: Directory = load_directory(ROOT / "specs")
 MESSAGES = ROOT / "tests" / "samples" / "valid" / "messages"
 ORDER, DESPATCH, INVOICE = (
     (MESSAGES / f"{name}.edi").read_bytes() for name in ("orders", "desadv", "invoic")
@@ -50,8 +53,10 @@ def check(data: bytes) -> None:
         position = error.issue.position
     else:
         assert_positions(interchange, data)
-        validate(interchange, DIRECTORY)
-        check_business_rules(interchange, DIRECTORY, DEFAULT_RULES, TODAY, ORDERED)
+        issues = validate(interchange, DIRECTORY)
+        issues += check_business_rules(interchange, DIRECTORY, DEFAULT_RULES, TODAY, ORDERED)
+        with contextlib.suppress(AcknowledgementError):
+            acknowledge(interchange, issues, DIRECTORY, "ACK1", datetime(2026, 12, 25, 10, 0))
         position = interchange.header.position
     assert position.segment >= 1
     assert position.line >= 1

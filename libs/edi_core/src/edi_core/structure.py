@@ -95,7 +95,7 @@ def _walk(message: Message, structure: tuple[Item, ...]) -> tuple[Group, list[Is
     # Without UNT nothing marks the end, so check here what is still missing. The envelope
     # check already reports UNT itself.
     for level in reversed(walk.levels):
-        _report_missing(walk, level.items[level.index + 1 :], last, "the end")
+        _report_missing(walk, level.items[level.index + 1 :], last, "the end", last)
     return root, [issue for issue in walk.issues if issue.tag != "UNT"]
 
 
@@ -132,7 +132,15 @@ def _move(walk: _Walk, depth: int, index: int, segment: Segment) -> None:
         level.group.children.append(segment)
 
 
-def _report_missing(walk: _Walk, passed: tuple[Item, ...], segment: Segment, before: str) -> None:
+def _report_missing(
+    walk: _Walk,
+    passed: tuple[Item, ...],
+    segment: Segment,
+    before: str,
+    previous: Segment | None = None,
+) -> None:
+    """Report mandatory places that were passed. By default the gap is just before `segment`."""
+    after = previous.position.segment if previous else segment.position.segment - 1
     for item in passed:
         if item.mandatory:
             walk.issues.append(
@@ -141,6 +149,7 @@ def _report_missing(walk: _Walk, passed: tuple[Item, ...], segment: Segment, bef
                     f"{_describe(item)} is mandatory and missing before {before}",
                     segment.position,
                     item.tag,
+                    after=after,
                 )
             )
 

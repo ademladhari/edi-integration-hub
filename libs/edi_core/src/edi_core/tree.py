@@ -35,6 +35,12 @@ class Segment:
     elements: tuple[Element, ...]
     position: Position = field(compare=False)
 
+    @classmethod
+    def build(cls, tag: str, *elements: str | tuple[str, ...]) -> "Segment":
+        """A new segment that doesn't come from a file. A tuple makes a composite."""
+        made = (Element(e if isinstance(e, tuple) else (e,)) for e in elements)
+        return cls(tag, tuple(made), Position(0, 0, 0))
+
     def value(self, element: int, component: int = 1) -> str:
         """The value at an EDIFACT position, counting from 1. Empty if it isn't there."""
         if element < 1 or component < 1:

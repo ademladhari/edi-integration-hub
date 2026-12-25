@@ -1,0 +1,121 @@
+# Written by hand: the CONTRL message belongs to the syntax standard (ISO 9735, version 3), so
+# the D.96A download doesn't define it. Its codes (0083 and 0085) are in d96a/codes.yaml.
+# Source: EDIFACT syntax group (JSWG), syntax version 3, read on 2026-12-25:
+#   structure  https://service.gefeg.com/jwg1/Archive/v3/mt/m31.htm
+#   segments   https://service.gefeg.com/jwg1/Archive/v3/se/sl1.htm (UCI, UCF, UCM, UCS, UCD)
+# Version and release: https://www.gs1.org/sites/default/files/docs/eancom/s3/contrl.pdf
+message: CONTRL
+version: D
+release: '3'
+structure:
+- {segment: UNH, position: '0010', status: M, max: 1}
+- {segment: UCI, position: '0020', status: M, max: 1}
+- group: 1
+  position: '0030'
+  status: C
+  max: 999999
+  items:
+  - {segment: UCM, position: '0040', status: M, max: 1}
+  - group: 2
+    position: '0050'
+    status: C
+    max: 999
+    items:
+    - {segment: UCS, position: '0060', status: M, max: 1}
+    - {segment: UCD, position: '0070', status: C, max: 99}
+- group: 3
+  position: '0080'
+  status: C
+  max: 999999
+  items:
+  - {segment: UCF, position: '0090', status: M, max: 1}
+  - group: 4
+    position: '0100'
+    status: C
+    max: 999999
+    items:
+    - {segment: UCM, position: '0110', status: M, max: 1}
+    - group: 5
+      position: '0120'
+      status: C
+      max: 999
+      items:
+      - {segment: UCS, position: '0130', status: M, max: 1}
+      - {segment: UCD, position: '0140', status: C, max: 99}
+- {segment: UNT, position: '0150', status: M, max: 1}
+segments:
+  UCI:
+    name: Interchange response
+    elements:
+    - {ref: '0020', name: Interchange control reference, status: M, format: an..14}
+    - ref: S002
+      name: Interchange sender
+      status: M
+      components:
+      - {ref: '0004', name: Sender identification, status: M, format: an..35}
+      - {ref: '0007', name: Partner identification code qualifier, status: C, format: an..4}
+      - {ref: '0008', name: Address for reverse routing, status: C, format: an..14}
+    - ref: S003
+      name: Interchange recipient
+      status: M
+      components:
+      - {ref: '0010', name: Recipient identification, status: M, format: an..35}
+      - {ref: '0007', name: Partner identification code qualifier, status: C, format: an..4}
+      - {ref: '0014', name: Routing address, status: C, format: an..14}
+    - &action {ref: '0083', name: 'Action, coded', status: M, format: an..3}
+    - &error {ref: '0085', name: 'Syntax error, coded', status: C, format: an..3}
+    - &tag {ref: '0013', name: 'Service segment tag, coded', status: C, format: a3}
+    - &place
+      ref: S011
+      name: Data element identification
+      status: C
+      components: &positions
+      - {ref: '0098', name: Erroneous data element position in segment, status: M, format: n..3}
+      - {ref: '0104', name: Erroneous component data element position, status: C, format: n..3}
+  UCF:
+    name: Functional group response
+    elements:
+    - {ref: '0048', name: Functional group reference number, status: M, format: an..14}
+    - ref: S006
+      name: Application sender's identification
+      status: M
+      components:
+      - {ref: '0040', name: Sender identification, status: M, format: an..35}
+      - {ref: '0007', name: Partner identification code qualifier, status: C, format: an..4}
+    - ref: S007
+      name: Application recipient's identification
+      status: M
+      components:
+      - {ref: '0044', name: Recipient's identification, status: M, format: an..35}
+      - {ref: '0007', name: Partner identification code qualifier, status: C, format: an..4}
+    - *action
+    - *error
+    - *tag
+    - *place
+  UCM:
+    name: Message response
+    elements:
+    - {ref: '0062', name: Message reference number, status: M, format: an..14}
+    - ref: S009
+      name: Message identifier
+      status: M
+      components:
+      - {ref: '0065', name: Message type, status: M, format: an..6}
+      - {ref: '0052', name: Message version number, status: M, format: an..3}
+      - {ref: '0054', name: Message release number, status: M, format: an..3}
+      - {ref: '0051', name: Controlling agency, status: M, format: an..2}
+      - {ref: '0057', name: Association assigned code, status: C, format: an..6}
+    - *action
+    - *error
+    - *tag
+    - *place
+  UCS:
+    name: Segment error indication
+    elements:
+    - {ref: '0096', name: Segment position in message, status: M, format: n..6}
+    - *error
+  UCD:
+    name: Data element error indication
+    elements:
+    - {ref: '0085', name: 'Syntax error, coded', status: M, format: an..3}
+    - {ref: S011, name: Data element identification, status: M, components: *positions}

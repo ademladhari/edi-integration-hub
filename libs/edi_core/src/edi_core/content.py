@@ -65,7 +65,9 @@ def check_content(
 
 
 def _uses_un_codes(element: Element, spec: ElementSpec) -> bool:
-    """False if the sender says that the code in this composite comes from another list."""
+    """False for service composites, and if the sender names another list for this code."""
+    if spec.ref.startswith("S"):
+        return False  # partner and message identifiers, which each pair of partners agrees on
     marks = {
         part.ref: value.strip()
         for part, value in zip(spec.components, element.components, strict=False)
