@@ -3,14 +3,14 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 4, message specs. It needs the UNECE D.96A files in `specs/source/`.
+**Next:** step 5, business rules.
 
 ## Phase 1 – EDI core library
 
 - [x] 1\. Repo skeleton and CI
 - [x] 2\. EDIFACT tokenizer
 - [x] 3\. Envelope checks
-- [ ] 4\. Message specs and structure validation
+- [x] 4\. Message specs and structure validation
 - [ ] 5\. Business rules
 - [ ] 6\. Serializer and CONTRL acknowledgements
 - [ ] 7\. Command-line tool
@@ -89,3 +89,21 @@ Run on 2026-12-25 in the same Linux VM, with Python 3.12.16.
 | Whole suite | `make test` | Pass, 126 tests, 100% coverage of `edi_core` |
 | Fuzz test, now including the envelope checks | three properties, 15,000 examples each | Pass, no crash |
 | Tests notice bugs | twelve bugs added one at a time, then removed | Ten caught; two showed missing tests, since added, and both are now caught |
+
+### Step 4 – Message specs and structure validation
+
+Run on 2026-12-25 in the same Linux VM, with Python 3.12.16.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint and types | `make lint typecheck` | Pass |
+| `make specs` gives the committed YAML byte for byte | `make test` | Pass; CI skips this test, because the UNECE zip isn't in git |
+| Generated rules are complete | compared with the UNECE index files | Same 127 segments, 161 composites and 462 elements; all 508 table rows of the three messages |
+| Five handwritten comparisons with the directory text | `make test` | Pass: BGM, DTM, LIN, NAD, QTY |
+| One sample file per error | `make test` | Pass, 19 files, each gives exactly its error, including the six the plan names |
+| Valid ORDERS, DESADV and INVOIC | `make test` | Pass, no issues |
+| Whole suite | `make test` | Pass, 221 tests, 99% coverage of `edi_core` |
+| Legal messages are never refused | random messages built from the official structures | 1,267,776 messages, no false alarm |
+| Fuzz test with full validation | four properties, 15,000 examples each | Pass, no crash |
+| Tests notice bugs | fourteen bugs added one at a time, then removed | All caught |
+| Speed | 1,000 orders (0.6 MB) | Parse 0.39 s, validate 0.14 s |

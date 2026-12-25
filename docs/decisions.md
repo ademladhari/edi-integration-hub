@@ -90,20 +90,19 @@ The UNECE site refused an automated download of its own syntax text.
   version 3, where that position is reserved.
 - A tag with components (`XYZ:1`, explicit nesting) is refused.
 
-### Open point for step 4: the default decimal mark
+### The default decimal mark
 
-- **What:** without UNA, the tree says `.`, as the plan does.
-- **Why it's open:** sources disagree. GS1 gives `.`, other descriptions of versions 1 to 3 give
-  `,`, and version 4 tells the reader to ignore this position. Number checks should probably
-  accept both when there is no UNA.
+- **What:** without UNA, the tree says `.`, as the plan does, but number checks accept `.` and `,`.
+- **Why:** sources disagreed at first. Step 4 settled it: section 10.1 of the syntax rules in the
+  UNECE download allows both marks, and UNA narrows that to one.
 
 ## Step 3 – Envelope checks
 
 Sources: the [syntax version 3 service segments](https://service.gefeg.com/jwg1/Archive/v3/se/sl1.htm)
 of the EDIFACT syntax group for the mandatory values, and the
 [service code list for element 0085](https://www.stylusstudio.com/edifact/40003/0085.htm) for the
-CONTRL codes. Headers, trailers and these codes belong to the syntax standard, not to D.96A, so the
-D.96A download doesn't contain them.
+CONTRL codes. The D.96A download from step 4 turned out to contain both as well, and a test now
+compares this step's rules with it.
 
 ### One `Issue` type for the whole library
 
@@ -141,3 +140,56 @@ D.96A download doesn't contain them.
 - **Step 4:** lengths and formats of header values, such as a date that isn't six digits. Only the
   counts are checked here, because they are used as numbers.
 - **Step 6:** CONTRL counts the segment tag as position 1, so our element 1 is its position 2.
+
+## Step 4 – Message specs and structure validation
+
+Source: the UNECE D.96A download (`d96a.zip`, SHA-256 `1f94c766…`), and nothing else.
+
+### The zip stays out of git, its checksum goes in
+
+- **What:** the generator refuses any file with another SHA-256. The generated YAML is committed.
+- **Why:** anyone can check that the rules come from the official file, without this repo
+  redistributing it.
+- **Cost:** CI can't rebuild the YAML, so that one test runs only where the zip is present.
+
+### The generator distrusts the source
+
+- **What:** it stops at any line it doesn't understand. It also checks that segments repeat their
+  composites exactly, that elements have one format everywhere, and that groups close.
+- **Why:** the files are text laid out for people. A line skipped silently would become a wrong rule.
+
+### PyYAML is a dependency of `edi_core`
+
+- **What:** the library reads its rules from YAML with PyYAML, in `load_directory`. That function is
+  the only place in the library that opens files.
+- **Why:** the plan sets YAML as the format, and Python has no YAML reader of its own.
+
+### First match wins
+
+- **What:** each segment goes to the nearest place that takes it: the current place, the rest of
+  its group, a repeat of the group, then outwards.
+- **Why:** section 9.2 of the syntax rules orders segments strictly top to bottom, so nesting
+  follows from the order.
+- **Rejected:** backtracking to find a better fit. It is slower and its errors are harder to explain.
+
+### One mistake, one error
+
+- A segment that comes too late is reported as out of order, not also as missing.
+- A place that is used too often is reported once, and its contents are still checked.
+- Where the envelope check already reported a header value, the format check stays quiet.
+
+### Codes from other lists are not judged
+
+- **What:** a code is checked against the UN list unless the sender names another list or agency
+  next to it (elements 1131 and 3055). The agency code itself is always checked.
+- **Why:** partners legitimately use GS1 or their own codes, and mark them this way.
+- **Also:** currencies, countries and units have no list in the directory (they come from ISO and
+  UN/ECE recommendations), so any value of the right length passes.
+
+### Differences from the letter of the rules
+
+- Trailing separators (`UNS+S+'`) are accepted. The rules forbid them, but they do no harm.
+- Level B (UNOB) officially has control characters as default separators. We use the printable
+  ones for every level, which is also what the plan says. A file that needs others can send UNA.
+- `tests/samples/valid/envelope` holds files with a sound envelope only. Their short messages lack
+  segments that step 4 requires.

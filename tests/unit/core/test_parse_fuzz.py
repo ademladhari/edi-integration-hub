@@ -1,9 +1,15 @@
 """Property tests: whatever the bytes, parse gives a tree or an EdifactSyntaxError."""
 
+from pathlib import Path
+
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from edi_core import EdifactSyntaxError, Interchange, check_envelope, parse
+from edi_core import Directory, EdifactSyntaxError, Interchange, load_directory, parse, validate
+
+ROOT = Path(__file__).parents[3]
+DIRECTORY: Directory = load_directory(ROOT / "specs" / "d96a")
+ORDER = (ROOT / "tests" / "samples" / "valid" / "messages" / "orders.edi").read_bytes()
 
 SAMPLE = (
     b"UNA:+.? '\r\nUNB+UNOY:3+SENDER+RECEIVER+261225:1200+REF1'\r\n"
@@ -28,7 +34,7 @@ def check(data: bytes) -> None:
         position = error.issue.position
     else:
         assert_positions(interchange, data)
-        check_envelope(interchange)
+        validate(interchange, DIRECTORY)
         position = interchange.header.position
     assert position.segment >= 1
     assert position.line >= 1
@@ -58,6 +64,11 @@ def test_random_mix_of_edifact_pieces_never_crashes(pieces: list[bytes]) -> None
 @given(st.integers(0, len(SAMPLE)), st.integers(0, 12), st.binary(max_size=6))
 def test_damaged_sample_never_crashes(start: int, removed: int, inserted: bytes) -> None:
     check(SAMPLE[:start] + inserted + SAMPLE[start + removed :])
+
+
+@given(st.integers(0, len(ORDER)), st.integers(0, 40), st.binary(max_size=12))
+def test_damaged_order_never_crashes(start: int, removed: int, inserted: bytes) -> None:
+    check(ORDER[:start] + inserted + ORDER[start + removed :])
 
 
 TEXT = st.text(st.characters(codec="utf-8"), max_size=8)

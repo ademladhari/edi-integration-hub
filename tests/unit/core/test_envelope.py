@@ -87,7 +87,8 @@ def test_every_code_has_a_contrl_code() -> None:
 
 def test_every_envelope_code_has_a_sample() -> None:
     codes = list(ErrorCode)
-    envelope_codes = codes[codes.index(ErrorCode.UNSUPPORTED_SYNTAX_VERSION) :]
+    first = codes.index(ErrorCode.UNSUPPORTED_SYNTAX_VERSION)
+    envelope_codes = codes[first : codes.index(ErrorCode.UNSUPPORTED_MESSAGE)]
     assert set(envelope_codes) <= {expected[0] for expected in EXPECTED.values()}
 
 

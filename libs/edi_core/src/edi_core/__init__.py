@@ -3,6 +3,7 @@
 from edi_core.envelope import check_envelope
 from edi_core.errors import EdifactSyntaxError, ErrorCode, Issue, Position, SyntaxErrorCode
 from edi_core.parser import parse
+from edi_core.specs import Directory, load_directory
 from edi_core.tree import (
     Element,
     FunctionalGroup,
@@ -11,8 +12,10 @@ from edi_core.tree import (
     Segment,
     ServiceChars,
 )
+from edi_core.validator import validate
 
 __all__ = [
+    "Directory",
     "EdifactSyntaxError",
     "Element",
     "ErrorCode",
@@ -25,5 +28,7 @@ __all__ = [
     "ServiceChars",
     "SyntaxErrorCode",
     "check_envelope",
+    "load_directory",
     "parse",
+    "validate",
 ]

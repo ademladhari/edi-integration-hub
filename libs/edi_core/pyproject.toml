@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "EDIFACT parser, validator, serializer and acknowledgements, with no I/O"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = []
+dependencies = ["pyyaml>=6.0"]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.15"]

@@ -41,18 +41,34 @@ class ErrorCode(StrEnum):
     GROUPS_AND_MESSAGES_MIXED = "GROUPS_AND_MESSAGES_MIXED"
     NO_MESSAGES = "NO_MESSAGES"
 
+    # A message breaks the rules of its type (listed by validate).
+    UNSUPPORTED_MESSAGE = "UNSUPPORTED_MESSAGE"
+    MISSING_SEGMENT = "MISSING_SEGMENT"
+    UNKNOWN_SEGMENT = "UNKNOWN_SEGMENT"
+    WRONG_ORDER = "WRONG_ORDER"
+    TOO_MANY_SEGMENTS = "TOO_MANY_SEGMENTS"
+    TOO_MANY_GROUPS = "TOO_MANY_GROUPS"
+    TOO_MANY_VALUES = "TOO_MANY_VALUES"
+    INVALID_TYPE = "INVALID_TYPE"
+    TOO_LONG = "TOO_LONG"
+    TOO_SHORT = "TOO_SHORT"
+    UNKNOWN_CODE = "UNKNOWN_CODE"
+
 
 class SyntaxErrorCode(StrEnum):
     """The codes a CONTRL acknowledgement uses (data element 0085), as far as we need them.
 
-    Source: UN/EDIFACT service code list 40003, element 0085, read on 2026-12-25:
+    Source: element 0085 in the D.96A service code list, which is in specs/d96a/codes.yaml.
+    Codes that later versions of the list removed (1 and 3 to 11) are not used:
     https://www.stylusstudio.com/edifact/40003/0085.htm
-    Codes that list marks for removal are not used.
     """
 
     VERSION_OR_LEVEL_NOT_SUPPORTED = "2"
     INVALID_VALUE = "12"
     MISSING = "13"
+    NOT_SUPPORTED_IN_THIS_POSITION = "15"
+    TOO_MANY_CONSTITUENTS = "16"
+    NO_AGREEMENT = "17"
     INVALID_SERVICE_CHARACTER = "20"
     INVALID_CHARACTERS = "21"
     DUPLICATE_DETECTED = "26"
@@ -61,6 +77,11 @@ class SyntaxErrorCode(StrEnum):
     GROUPS_AND_MESSAGES_MIXED = "30"
     LOWER_LEVEL_EMPTY = "32"
     OUTSIDE_MESSAGE_OR_GROUP = "33"
+    TOO_MANY_SEGMENT_REPETITIONS = "35"
+    TOO_MANY_GROUP_REPETITIONS = "36"
+    INVALID_TYPE_OF_CHARACTERS = "37"
+    ELEMENT_TOO_LONG = "39"
+    ELEMENT_TOO_SHORT = "40"
 
 
 CONTRL_CODES = MappingProxyType(
@@ -82,6 +103,17 @@ CONTRL_CODES = MappingProxyType(
         ErrorCode.DUPLICATE_REFERENCE: SyntaxErrorCode.DUPLICATE_DETECTED,
         ErrorCode.GROUPS_AND_MESSAGES_MIXED: SyntaxErrorCode.GROUPS_AND_MESSAGES_MIXED,
         ErrorCode.NO_MESSAGES: SyntaxErrorCode.LOWER_LEVEL_EMPTY,
+        ErrorCode.UNSUPPORTED_MESSAGE: SyntaxErrorCode.NO_AGREEMENT,
+        ErrorCode.MISSING_SEGMENT: SyntaxErrorCode.MISSING,
+        ErrorCode.UNKNOWN_SEGMENT: SyntaxErrorCode.NOT_SUPPORTED_IN_THIS_POSITION,
+        ErrorCode.WRONG_ORDER: SyntaxErrorCode.NOT_SUPPORTED_IN_THIS_POSITION,
+        ErrorCode.TOO_MANY_SEGMENTS: SyntaxErrorCode.TOO_MANY_SEGMENT_REPETITIONS,
+        ErrorCode.TOO_MANY_GROUPS: SyntaxErrorCode.TOO_MANY_GROUP_REPETITIONS,
+        ErrorCode.TOO_MANY_VALUES: SyntaxErrorCode.TOO_MANY_CONSTITUENTS,
+        ErrorCode.INVALID_TYPE: SyntaxErrorCode.INVALID_TYPE_OF_CHARACTERS,
+        ErrorCode.TOO_LONG: SyntaxErrorCode.ELEMENT_TOO_LONG,
+        ErrorCode.TOO_SHORT: SyntaxErrorCode.ELEMENT_TOO_SHORT,
+        ErrorCode.UNKNOWN_CODE: SyntaxErrorCode.INVALID_VALUE,
     }
 )
 

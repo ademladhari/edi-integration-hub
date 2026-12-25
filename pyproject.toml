@@ -25,6 +25,7 @@ dev = [
     "pytest>=9.2",
     "pytest-cov>=7.1",
     "ruff>=0.17.8",
+    "types-pyyaml>=6.0",
 ]
 
 [tool.uv]
@@ -56,7 +57,7 @@ select = ["E", "F", "W", "I", "UP", "B", "C4", "PT", "PTH", "RUF", "SIM"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["libs", "services", "tests"]
+files = ["libs", "services", "tests", "tools"]
 explicit_package_bases = true
 mypy_path = [
     "libs/edi_core/src",
