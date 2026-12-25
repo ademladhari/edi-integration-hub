@@ -8,7 +8,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from edi_core.errors import EdifactSyntaxError, Position, SyntaxErrorCode
+from edi_core.errors import EdifactSyntaxError, ErrorCode, Issue, Position
 from edi_core.tree import ServiceChars
 
 UTF8_BOM = b"\xef\xbb\xbf"
@@ -37,18 +37,28 @@ def read_service_chars(data: bytes) -> tuple[ServiceChars, bool, int]:
     una = data[start : start + UNA_LENGTH]
     if len(una) < UNA_LENGTH or not una.isascii():
         raise EdifactSyntaxError(
-            SyntaxErrorCode.INVALID_UNA, "UNA must be followed by six ASCII characters", position
+            Issue(
+                ErrorCode.INVALID_UNA,
+                "UNA must be followed by six ASCII characters",
+                position,
+                "UNA",
+            )
         )
     component, element, decimal, release, reserved, terminator = list(una[3:].decode("ascii"))
     separators = [component, element, terminator]
     if any(char == " " or char.isalnum() for char in [*separators, release.strip()]):
         raise EdifactSyntaxError(
-            SyntaxErrorCode.INVALID_UNA, "a separator can't be a space, letter or digit", position
+            Issue(
+                ErrorCode.INVALID_UNA,
+                "a separator can't be a space, letter or digit",
+                position,
+                "UNA",
+            )
         )
     in_use = [*separators, decimal, *([] if release == " " else [release])]
     if len(set(in_use)) < len(in_use):
         raise EdifactSyntaxError(
-            SyntaxErrorCode.INVALID_UNA, "UNA uses the same character twice", position
+            Issue(ErrorCode.INVALID_UNA, "UNA uses the same character twice", position, "UNA")
         )
     chars = ServiceChars(
         component=component,
@@ -78,16 +88,20 @@ def split_segments(data: bytes, chars: ServiceChars, start: int) -> Iterator[Raw
         match = segment_end.match(data, offset)
         if match is None:
             raise EdifactSyntaxError(
-                SyntaxErrorCode.UNTERMINATED_SEGMENT,
-                f"the file ends before the segment terminator {chars.terminator!r}",
-                position,
+                Issue(
+                    ErrorCode.UNTERMINATED_SEGMENT,
+                    f"the file ends before the segment terminator {chars.terminator!r}",
+                    position,
+                )
             )
         tag, *elements = _split(match[1], element, release)
         if not TAG.fullmatch(tag):
             raise EdifactSyntaxError(
-                SyntaxErrorCode.INVALID_TAG,
-                f"{tag[:20]!r} is not a segment tag (three capital letters or digits)",
-                position,
+                Issue(
+                    ErrorCode.INVALID_TAG,
+                    f"{tag[:20]!r} is not a segment tag (three capital letters or digits)",
+                    position,
+                )
             )
         yield RawSegment(
             tag=tag.decode("ascii"),

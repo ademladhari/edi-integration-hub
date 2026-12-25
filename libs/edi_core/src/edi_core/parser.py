@@ -1,7 +1,7 @@
 """Turns the bytes of an EDIFACT file into a typed tree."""
 
 from edi_core.charsets import PYTHON_CODECS
-from edi_core.errors import EdifactSyntaxError, Position, SyntaxErrorCode
+from edi_core.errors import EdifactSyntaxError, ErrorCode, Issue, Position
 from edi_core.tokenizer import RawSegment, read_service_chars, split_segments
 from edi_core.tree import Element, FunctionalGroup, Interchange, Message, Segment
 
@@ -18,7 +18,7 @@ def parse(data: bytes) -> Interchange:
     first = next(raw_segments, None)
     if first is None:
         raise EdifactSyntaxError(
-            SyntaxErrorCode.EMPTY_FILE, "the file holds no segments", Position(1, 1, start)
+            Issue(ErrorCode.EMPTY_FILE, "the file holds no segments", Position(1, 1, start))
         )
     charset = _read_charset(first)
     codec = PYTHON_CODECS[charset]
@@ -41,16 +41,24 @@ def parse(data: bytes) -> Interchange:
 def _read_charset(first: RawSegment) -> str:
     if first.tag != "UNB":
         raise EdifactSyntaxError(
-            SyntaxErrorCode.MISSING_UNB,
-            f"the first segment must be UNB, not {first.tag}",
-            first.position,
+            Issue(
+                ErrorCode.MISSING_UNB,
+                f"the first segment must be UNB, not {first.tag}",
+                first.position,
+                "UNB",
+            )
         )
     identifier = first.elements[0][0].decode("ascii", "replace") if first.elements else ""
     if identifier not in PYTHON_CODECS:
         raise EdifactSyntaxError(
-            SyntaxErrorCode.UNSUPPORTED_CHARSET,
-            f"UNB names the character set {identifier[:20]!r}, which is not supported",
-            first.position,
+            Issue(
+                ErrorCode.UNSUPPORTED_CHARSET,
+                f"UNB names the character set {identifier[:20]!r}, which is not supported",
+                first.position,
+                "UNB",
+                element=1,
+                component=1,
+            )
         )
     return identifier
 
@@ -61,11 +69,16 @@ def _decode(raw: RawSegment, codec: str) -> Segment:
         try:
             elements.append(Element(tuple(part.decode(codec) for part in components)))
         except UnicodeDecodeError as error:
+            byte = error.object[error.start]
             raise EdifactSyntaxError(
-                SyntaxErrorCode.INVALID_CHARACTER,
-                f"{raw.tag} element {element_number} holds byte 0x{error.object[error.start]:02X}, "
-                f"which is not valid {codec} text",
-                raw.position,
+                Issue(
+                    ErrorCode.INVALID_CHARACTER,
+                    f"{raw.tag} element {element_number} holds byte 0x{byte:02X}, "
+                    f"which is not valid {codec} text",
+                    raw.position,
+                    raw.tag,
+                    element_number,
+                )
             ) from error
     return Segment(raw.tag, tuple(elements), raw.position)
 
@@ -129,5 +142,5 @@ class _TreeBuilder:
 
 def _misplaced(segment: Segment, reason: str) -> EdifactSyntaxError:
     return EdifactSyntaxError(
-        SyntaxErrorCode.MISPLACED_SEGMENT, f"{segment.tag} {reason}", segment.position
+        Issue(ErrorCode.MISPLACED_SEGMENT, f"{segment.tag} {reason}", segment.position, segment.tag)
     )

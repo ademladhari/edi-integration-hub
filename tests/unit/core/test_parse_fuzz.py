@@ -3,7 +3,7 @@
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from edi_core import EdifactSyntaxError, Interchange, parse
+from edi_core import EdifactSyntaxError, Interchange, check_envelope, parse
 
 SAMPLE = (
     b"UNA:+.? '\r\nUNB+UNOY:3+SENDER+RECEIVER+261225:1200+REF1'\r\n"
@@ -25,9 +25,10 @@ def check(data: bytes) -> None:
     try:
         interchange = parse(data)
     except EdifactSyntaxError as error:
-        position = error.position
+        position = error.issue.position
     else:
         assert_positions(interchange, data)
+        check_envelope(interchange)
         position = interchange.header.position
     assert position.segment >= 1
     assert position.line >= 1

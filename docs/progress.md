@@ -3,13 +3,13 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 3, envelope checks.
+**Next:** step 4, message specs. It needs the UNECE D.96A files in `specs/source/`.
 
 ## Phase 1 – EDI core library
 
 - [x] 1\. Repo skeleton and CI
 - [x] 2\. EDIFACT tokenizer
-- [ ] 3\. Envelope checks
+- [x] 3\. Envelope checks
 - [ ] 4\. Message specs and structure validation
 - [ ] 5\. Business rules
 - [ ] 6\. Serializer and CONTRL acknowledgements
@@ -75,3 +75,17 @@ Run on 2026-12-25 in the same Linux VM (4 cores), with Python 3.12.16.
 | Tests notice bugs | nine bugs added one at a time, then removed | Eight caught; the ninth showed a missing test (data after UNZ), since added |
 | Speed | parse 1,000 messages (1.4 MB, 82,000 segments) | 0.6 s |
 | Hostile input | 1 MB and 2 MB files built to be slow | Time doubles with size, 0.26 s at worst |
+
+### Step 3 – Envelope checks
+
+Run on 2026-12-25 in the same Linux VM, with Python 3.12.16.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint and types | `make lint typecheck` | Pass |
+| One file per error type gives exactly that error | `make test` | Pass, 31 files in `tests/samples/invalid/envelope/`; code, CONTRL code and place all match |
+| Valid samples give no errors | `make test` | Pass, 4 files |
+| Every mandatory header and trailer value | `make test` | Pass, each of 51 values blanked in turn and reported |
+| Whole suite | `make test` | Pass, 126 tests, 100% coverage of `edi_core` |
+| Fuzz test, now including the envelope checks | three properties, 15,000 examples each | Pass, no crash |
+| Tests notice bugs | twelve bugs added one at a time, then removed | Ten caught; two showed missing tests, since added, and both are now caught |

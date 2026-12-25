@@ -8,10 +8,11 @@ import pytest
 from edi_core import (
     EdifactSyntaxError,
     Element,
+    ErrorCode,
+    Issue,
     Position,
     Segment,
     ServiceChars,
-    SyntaxErrorCode,
     parse,
 )
 
@@ -34,10 +35,11 @@ def values(segment: Segment) -> list[tuple[str, ...]]:
     return [element.components for element in segment.elements]
 
 
-def error_from(data: bytes) -> EdifactSyntaxError:
+def error_from(data: bytes) -> Issue:
     with pytest.raises(EdifactSyntaxError) as caught:
         parse(data)
-    return caught.value
+    assert str(caught.value) == str(caught.value.issue)
+    return caught.value.issue
 
 
 # --- Separators -----------------------------------------------------------------------------
@@ -87,7 +89,7 @@ def test_blank_release_in_una_switches_escaping_off() -> None:
 )
 def test_bad_una_is_reported(una: bytes) -> None:
     error = error_from(una + (UNB + UNZ if len(una) == 9 else b""))
-    assert error.code is SyntaxErrorCode.INVALID_UNA
+    assert error.code is ErrorCode.INVALID_UNA
 
 
 # --- Release character ----------------------------------------------------------------------
@@ -188,9 +190,9 @@ def test_text_is_decoded_with_the_set_named_in_unb(charset: str, encoding: str, 
 
 def test_byte_outside_the_character_set_is_reported() -> None:
     error = error_from(wrap(b"XYZ+OK+M\xfcller'").replace(b"UNOC", b"UNOB"))
-    assert error.code is SyntaxErrorCode.INVALID_CHARACTER
+    assert error.code is ErrorCode.INVALID_CHARACTER
     assert "XYZ element 2 holds byte 0xFC" in error.message
-    assert error.position.segment == 3
+    assert (error.position.segment, error.tag, error.element) == (3, "XYZ", 2)
 
 
 # --- Tree -----------------------------------------------------------------------------------
@@ -225,30 +227,30 @@ def test_equal_content_is_equal_wherever_it_sits() -> None:
 @pytest.mark.parametrize(
     ("data", "code", "segment"),
     [
-        pytest.param(b"", SyntaxErrorCode.EMPTY_FILE, 1, id="empty"),
-        pytest.param(b"\r\n \n", SyntaxErrorCode.EMPTY_FILE, 1, id="only-blanks"),
-        pytest.param(b"UNA:+.? '", SyntaxErrorCode.EMPTY_FILE, 1, id="only-una"),
-        pytest.param(b"UNH+1'", SyntaxErrorCode.MISSING_UNB, 1, id="no-unb"),
-        pytest.param(b"UNB'", SyntaxErrorCode.UNSUPPORTED_CHARSET, 1, id="no-charset"),
-        pytest.param(b"UNB+UNOX:3'", SyntaxErrorCode.UNSUPPORTED_CHARSET, 1, id="iso-2022"),
-        pytest.param(b"UNB+\xff'", SyntaxErrorCode.UNSUPPORTED_CHARSET, 1, id="charset-garbage"),
-        pytest.param(UNB + b"UNZ+0", SyntaxErrorCode.UNTERMINATED_SEGMENT, 2, id="cut-off"),
-        pytest.param(UNB + b"UNZ+0?'", SyntaxErrorCode.UNTERMINATED_SEGMENT, 2, id="escaped-end"),
-        pytest.param(UNB + b"UNZ+0?", SyntaxErrorCode.UNTERMINATED_SEGMENT, 2, id="release-last"),
-        pytest.param(UNB + b"'", SyntaxErrorCode.INVALID_TAG, 2, id="empty-segment"),
-        pytest.param(UNB + b"xyz+A'", SyntaxErrorCode.INVALID_TAG, 2, id="lower-case-tag"),
-        pytest.param(UNB + b"XYZ:1+A'", SyntaxErrorCode.INVALID_TAG, 2, id="tag-with-component"),
-        pytest.param(UNB + b"XYZ+A'", SyntaxErrorCode.MISPLACED_SEGMENT, 2, id="outside-message"),
-        pytest.param(UNB + b"UNT+1'", SyntaxErrorCode.MISPLACED_SEGMENT, 2, id="unt-without-unh"),
-        pytest.param(UNB + b"UNE+1'", SyntaxErrorCode.MISPLACED_SEGMENT, 2, id="une-without-ung"),
-        pytest.param(UNB + UNB, SyntaxErrorCode.MISPLACED_SEGMENT, 2, id="second-unb"),
-        pytest.param(UNB + UNZ + UNB, SyntaxErrorCode.MISPLACED_SEGMENT, 3, id="unb-after-unz"),
-        pytest.param(UNB + UNZ + b"UNH+1'", SyntaxErrorCode.MISPLACED_SEGMENT, 3, id="after-unz"),
-        pytest.param(UNB + UNZ + UNZ, SyntaxErrorCode.MISPLACED_SEGMENT, 3, id="second-unz"),
+        pytest.param(b"", ErrorCode.EMPTY_FILE, 1, id="empty"),
+        pytest.param(b"\r\n \n", ErrorCode.EMPTY_FILE, 1, id="only-blanks"),
+        pytest.param(b"UNA:+.? '", ErrorCode.EMPTY_FILE, 1, id="only-una"),
+        pytest.param(b"UNH+1'", ErrorCode.MISSING_UNB, 1, id="no-unb"),
+        pytest.param(b"UNB'", ErrorCode.UNSUPPORTED_CHARSET, 1, id="no-charset"),
+        pytest.param(b"UNB+UNOX:3'", ErrorCode.UNSUPPORTED_CHARSET, 1, id="iso-2022"),
+        pytest.param(b"UNB+\xff'", ErrorCode.UNSUPPORTED_CHARSET, 1, id="charset-garbage"),
+        pytest.param(UNB + b"UNZ+0", ErrorCode.UNTERMINATED_SEGMENT, 2, id="cut-off"),
+        pytest.param(UNB + b"UNZ+0?'", ErrorCode.UNTERMINATED_SEGMENT, 2, id="escaped-end"),
+        pytest.param(UNB + b"UNZ+0?", ErrorCode.UNTERMINATED_SEGMENT, 2, id="release-last"),
+        pytest.param(UNB + b"'", ErrorCode.INVALID_TAG, 2, id="empty-segment"),
+        pytest.param(UNB + b"xyz+A'", ErrorCode.INVALID_TAG, 2, id="lower-case-tag"),
+        pytest.param(UNB + b"XYZ:1+A'", ErrorCode.INVALID_TAG, 2, id="tag-with-component"),
+        pytest.param(UNB + b"XYZ+A'", ErrorCode.MISPLACED_SEGMENT, 2, id="outside-message"),
+        pytest.param(UNB + b"UNT+1'", ErrorCode.MISPLACED_SEGMENT, 2, id="unt-without-unh"),
+        pytest.param(UNB + b"UNE+1'", ErrorCode.MISPLACED_SEGMENT, 2, id="une-without-ung"),
+        pytest.param(UNB + UNB, ErrorCode.MISPLACED_SEGMENT, 2, id="second-unb"),
+        pytest.param(UNB + UNZ + UNB, ErrorCode.MISPLACED_SEGMENT, 3, id="unb-after-unz"),
+        pytest.param(UNB + UNZ + b"UNH+1'", ErrorCode.MISPLACED_SEGMENT, 3, id="after-unz"),
+        pytest.param(UNB + UNZ + UNZ, ErrorCode.MISPLACED_SEGMENT, 3, id="second-unz"),
     ],
 )
 def test_unreadable_files_give_a_code_and_a_place(
-    data: bytes, code: SyntaxErrorCode, segment: int
+    data: bytes, code: ErrorCode, segment: int
 ) -> None:
     error = error_from(data)
     assert (error.code, error.position.segment) == (code, segment)

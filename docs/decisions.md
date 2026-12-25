@@ -96,3 +96,48 @@ The UNECE site refused an automated download of its own syntax text.
 - **Why it's open:** sources disagree. GS1 gives `.`, other descriptions of versions 1 to 3 give
   `,`, and version 4 tells the reader to ignore this position. Number checks should probably
   accept both when there is no UNA.
+
+## Step 3 – Envelope checks
+
+Sources: the [syntax version 3 service segments](https://service.gefeg.com/jwg1/Archive/v3/se/sl1.htm)
+of the EDIFACT syntax group for the mandatory values, and the
+[service code list for element 0085](https://www.stylusstudio.com/edifact/40003/0085.htm) for the
+CONTRL codes. Headers, trailers and these codes belong to the syntax standard, not to D.96A, so the
+D.96A download doesn't contain them.
+
+### One `Issue` type for the whole library
+
+- **What:** `parse` and `check_envelope` both report an `Issue`: our code, a message, the position,
+  the element and component, and the CONTRL code. The exception from step 2 now wraps one.
+- **Why:** the CLI, the dashboard and CONTRL can treat every problem the same way.
+
+### Our own codes, mapped to CONTRL codes
+
+- **What:** each of our codes maps to one CONTRL code. A missing trailer and a missing value are
+  separate for us, and both are 13 (missing) in CONTRL.
+- **Why:** the official codes are broad, and an operator needs more detail than a partner gets.
+- **Rejected:** codes 1, 4, 5 and 9. They fit well, but the list marks them for removal.
+
+### What UNZ counts
+
+- **What:** groups if the file has any, otherwise messages. The plan only says "messages".
+- **Why:** that is the definition of element 0036. When groups and loose messages are mixed, the
+  mixing is reported and the count is left alone, because either number could be meant.
+
+### Only syntax versions 1 to 3 are accepted
+
+- **What:** version 4 in UNB is an error.
+- **Why:** version 4 allows repeated values, which the tokenizer doesn't split. Refusing the file
+  is safer than misreading it.
+
+### Two checks beyond the plan
+
+- An interchange or group without messages is an error (CONTRL code 32).
+- A message reference used twice in one file is an error (code 26). CONTRL names messages by
+  that reference, so a repeated one would make the acknowledgement ambiguous.
+
+### Left for later steps
+
+- **Step 4:** lengths and formats of header values, such as a date that isn't six digits. Only the
+  counts are checked here, because they are used as numbers.
+- **Step 6:** CONTRL counts the segment tag as position 1, so our element 1 is its position 2.
