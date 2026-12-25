@@ -1,0 +1,83 @@
+# Workspace root. It is not a package itself: it ties the members together
+# under one lockfile and holds the settings shared by every tool.
+[project]
+name = "edi-integration-hub"
+version = "0.1.0"
+description = "A working EDIFACT integration hub: SFTP in, validated and mapped to JSON, acknowledged back."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    # Listing the members here makes a plain `uv run` install all of them.
+    "edi-core",
+    "hub-api",
+    "hub-delivery",
+    "hub-erp-mock",
+    "hub-intake",
+    "hub-outbound",
+    "hub-processor",
+    "mypy>=2.5",
+    "pre-commit>=4.7",
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["libs/*", "services/*"]
+
+[tool.uv.sources]
+edi-core = { workspace = true }
+hub-api = { workspace = true }
+hub-delivery = { workspace = true }
+hub-erp-mock = { workspace = true }
+hub-intake = { workspace = true }
+hub-outbound = { workspace = true }
+hub-processor = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["libs/*/src", "services/*/src"]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "PT", "PTH", "RUF", "SIM"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["libs", "services", "tests"]
+explicit_package_bases = true
+mypy_path = [
+    "libs/edi_core/src",
+    "services/api/src",
+    "services/delivery/src",
+    "services/erp_mock/src",
+    "services/intake/src",
+    "services/outbound/src",
+    "services/processor/src",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["edi_core"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true

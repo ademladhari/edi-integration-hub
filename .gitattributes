@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+# EDI files are byte-exact test data (CRLF, LF and no-line-break variants
+# all matter), so git must never touch their line endings.
+*.edi -text

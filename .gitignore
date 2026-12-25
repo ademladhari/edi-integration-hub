@@ -1,0 +1,45 @@
+# Secrets: created by `make keys`, never committed
+/keys/
+*.key
+*.pem
+*.ppk
+id_rsa*
+id_ed25519*
+ssh_host_*
+.env
+.env.*
+!.env.example
+
+# Runtime data
+/data/
+/archive/
+
+# UNECE directory download (large): only the note on how to get it is committed
+/specs/source/*
+!/specs/source/README.md
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+dist/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+
+# Node
+node_modules/
+playwright-report/
+test-results/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
