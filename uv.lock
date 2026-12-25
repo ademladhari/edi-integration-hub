@@ -8,6 +8,7 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "edi-cli",
     "edi-core",
     "edi-integration-hub",
     "hub-api",
@@ -221,6 +222,17 @@ wheels = [
 ]
 
 [[package]]
+name = "edi-cli"
+version = "0.1.0"
+source = { editable = "libs/edi_cli" }
+dependencies = [
+    { name = "edi-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "edi-core", editable = "libs/edi_core" }]
+
+[[package]]
 name = "edi-core"
 version = "0.1.0"
 source = { editable = "libs/edi_core" }
@@ -238,6 +250,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "edi-cli" },
     { name = "edi-core" },
     { name = "hub-api" },
     { name = "hub-delivery" },
@@ -259,6 +272,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "edi-cli", editable = "libs/edi_cli" },
     { name = "edi-core", editable = "libs/edi_core" },
     { name = "hub-api", editable = "services/api" },
     { name = "hub-delivery", editable = "services/delivery" },

@@ -1,0 +1,17 @@
+[project]
+name = "edi-cli"
+version = "0.1.0"
+description = "The edi command: read, check, explain and answer EDIFACT files"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["edi-core"]
+
+[project.scripts]
+edi = "edi_cli.main:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "edi_cli"

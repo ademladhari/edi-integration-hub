@@ -296,3 +296,34 @@ for the version (D.3) and as a second source for the structure.
 
 - **What:** it reads every valid sample, and the tags and values must match ours.
 - **Why:** our writer and parser could share a misunderstanding. An independent parser would show it.
+
+## Step 7 – Command-line tool
+
+### The tool is its own package
+
+- **What:** `libs/edi_cli` holds the `edi` command and depends on `edi_core`.
+- **Why:** the core library stays free of files and printing, as the plan asks.
+- **Tools:** only Python's own `argparse`. Five commands don't need a framework.
+
+### Exit codes
+
+- 0 means fine, 1 a problem in the file, 2 a problem with the call, such as a missing file.
+- `ack` ends with 0 when it could write an answer, also if that answer is a rejection.
+
+### `validate` checks business rules too
+
+- **What:** once the syntax is right, it runs the business rules with the default settings.
+  `--rules` takes a partner's file, and `--order` the order that a despatch advice belongs to.
+- **Why:** it should give the same verdict as the processor in step 11.
+
+### Finding the rules
+
+- **What:** the tool looks for a `specs` folder from the current folder upwards, then from its own
+  location. `--specs` names one directly.
+- **Why:** it works anywhere inside a clone without settings. It isn't meant to be installed
+  without the repo.
+
+### README examples are tested
+
+- **What:** a test runs each example and compares it with the text in the README.
+- **Why:** an outdated example is the first thing a visitor would notice.

@@ -35,7 +35,7 @@ def serialize(interchange: Interchange, line_breaks: bool = False) -> bytes:
             f"UNA{chars.component}{chars.element}{chars.decimal}{release}{chars.reserved}"
             f"{chars.terminator}"
         )
-    parts += [_write_segment(segment, chars) for segment in _segments(interchange)]
+    parts += [write_segment(segment, chars) for segment in _segments(interchange)]
     text = "".join(part + ("\n" if line_breaks else "") for part in parts)
     try:
         return text.encode(PYTHON_CODECS[interchange.charset])
@@ -68,7 +68,8 @@ def _message(message: Message) -> list[Segment]:
     return [message.header, *message.body, trailer]
 
 
-def _write_segment(segment: Segment, chars: ServiceChars) -> str:
+def write_segment(segment: Segment, chars: ServiceChars) -> str:
+    """One segment as text, with its terminator."""
     if not TAG.fullmatch(segment.tag):
         raise SerializeError(f"{segment.tag!r} is not a segment tag")
     elements = _trim([_write_element(element, chars) for element in segment.elements])

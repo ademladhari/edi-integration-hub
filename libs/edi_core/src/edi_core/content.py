@@ -24,7 +24,7 @@ def check_content(
             if element_spec.mandatory:
                 yield _missing(segment, element_spec.ref, element_spec.name, number, 1)
             continue
-        checked_codes = codes if _uses_un_codes(element, element_spec) else {}
+        checked_codes = codes if uses_un_codes(element, element_spec) else {}
         for position, value_spec in enumerate(element_spec.components, start=1):
             value = segment.value(number, position)
             if value.strip():
@@ -64,7 +64,7 @@ def check_content(
             break
 
 
-def _uses_un_codes(element: Element, spec: ElementSpec) -> bool:
+def uses_un_codes(element: Element, spec: ElementSpec) -> bool:
     """False for service composites, and if the sender names another list for this code."""
     if spec.ref.startswith("S"):
         return False  # partner and message identifiers, which each pair of partners agrees on

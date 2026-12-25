@@ -12,6 +12,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     # Listing the members here makes a plain `uv run` install all of them.
+    "edi-cli",
     "edi-core",
     "hub-api",
     "hub-delivery",
@@ -36,6 +37,7 @@ package = false
 members = ["libs/*", "services/*"]
 
 [tool.uv.sources]
+edi-cli = { workspace = true }
 edi-core = { workspace = true }
 hub-api = { workspace = true }
 hub-delivery = { workspace = true }
@@ -61,6 +63,7 @@ python_version = "3.12"
 files = ["libs", "services", "tests", "tools"]
 explicit_package_bases = true
 mypy_path = [
+    "libs/edi_cli/src",
     "libs/edi_core/src",
     "services/api/src",
     "services/delivery/src",

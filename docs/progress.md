@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 7, command-line tool.
+**Next:** Adem's checkpoint for Phase 1 (try the tool, read `docs/decisions.md`), then step 8.
 
 ## Phase 1 – EDI core library
 
@@ -13,7 +13,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 4\. Message specs and structure validation
 - [x] 5\. Business rules
 - [x] 6\. Serializer and CONTRL acknowledgements
-- [ ] 7\. Command-line tool
+- [x] 7\. Command-line tool
 
 ## Phase 2 – Pipeline services
 
@@ -61,6 +61,9 @@ Run on 2026-12-25 in a Linux VM on Adem's laptop, with uv 0.13.9 and Python 3.12
 | Workflow file | `actionlint` | No problems |
 | Commit hooks | `pre-commit run --all-files` | All pass except the gitleaks hook, **not run yet:** it downloads Go, which the sandbox blocks |
 | First push turns CI green | GitHub Actions, commit `d5898de` | Pass: [run 51851689953](https://github.com/ademladhari/edi-integration-hub/actions/runs/51851689953) |
+
+**CI for steps 2 to 6:** pass on commit `97552b9`,
+[run 51864341877](https://github.com/ademladhari/edi-integration-hub/actions/runs/51864341877).
 
 ### Step 2 – EDIFACT tokenizer
 
@@ -139,3 +142,19 @@ Run on 2026-12-26 in the same Linux VM, with Python 3.12.16.
 | Fuzz test, now including the answer | 30,000 random and damaged files | Pass, no crash |
 | Tests notice bugs | fifteen bugs added one at a time, then removed | All caught |
 | Speed | 1,000 orders parsed and answered | 0.31 s |
+
+### Step 7 – Command-line tool
+
+Run on 2026-12-26 in the same Linux VM, with Python 3.12.16.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint and types | `make lint typecheck` | Pass |
+| CLI tests on the sample files | `make test` | Pass, 22 tests; `validate` refuses every broken sample |
+| README has "Try the parser in one minute" | `make test` | Pass, a test runs the four examples and compares their output |
+| Whole suite | `make test` | Pass, 467 tests, 99% coverage of `edi_core` |
+| Damaged files | `pretty`, `explain` and `parse` views on 10,000 damaged documents | Pass, no crash |
+| Tests notice bugs | seven bugs added one at a time, then removed | All caught |
+
+**Phase 1 is complete.** Rule 9 (`make up` and `make e2e` after every phase) starts to apply in
+Phase 2, because there is no stack to start yet.

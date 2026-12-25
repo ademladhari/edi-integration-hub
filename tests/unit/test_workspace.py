@@ -10,6 +10,7 @@ import pytest
 import edi_core
 
 PACKAGES = [
+    "edi_cli",
     "edi_core",
     "hub_api",
     "hub_delivery",
