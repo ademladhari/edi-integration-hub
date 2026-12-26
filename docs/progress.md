@@ -266,3 +266,12 @@ Run on 2026-12-26 in the cloud container, with Chromium.
 
 ### Phase 2 from a clean checkout
 
+Rule 9 of the plan. Run on 2026-12-26 in the cloud container, in a new clone.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| The stack starts | `make up` | Pass, 12 of 12 healthy, 19 s with the images already downloaded |
+| End to end | `pytest tests/e2e`, which is `make e2e` without its browser download | Pass, 17 tests in 3 min 13 s |
+| Integration | `make integration` | Pass, 157 tests |
+| Unit | `make test` | Pass, 606 tests |
+| With the real images | `make up`, `make smoke`, `make e2e` on Adem's laptop | Open |
