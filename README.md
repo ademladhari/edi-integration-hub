@@ -145,6 +145,9 @@ it fast enough?), Partners (who sends what, and who has problems?) and Queues (i
 The traffic holds some broken files, some duplicates, and one order that the ERP refuses. That one ends
 as Dead, and you can resend it from the hub's own dashboard.
 
+Within about a minute, an alert email arrives in the test inbox at <http://localhost:8025>. Like every alert,
+it links to a page of the [runbook](docs/runbook/README.md), which says what to check and what to do.
+
 [How to connect a new partner](docs/partner-onboarding.md) and [how mappings work](docs/mapping.md)
 have pages of their own.
 

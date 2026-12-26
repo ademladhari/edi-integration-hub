@@ -352,3 +352,19 @@ The drill needed three starts. Each failure was in the drill, and no rule had to
    by hand, and this was tested alone.
 
 So the drill hasn't yet run from start to end in one go.
+
+### Step 18 – Runbook
+
+Run on 2026-12-26 on Adem's laptop. **Not ticked:** "done" means that each alert page has been followed in the
+failure tests of step 22.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every alert has a page with all five parts, every page an alert | `pytest tests/unit/stack/test_runbook.py` | Pass, 10 pages |
+| Links between pages and `make` commands exist | the same | Pass, 17 files |
+| Resend, reprocess | through the API, on real dead and failed messages | Delivered |
+| Rotate a key | the commands of the page, with partner C | Both keys work in between; at the end the old one is refused |
+| Replay from the archive | the commands of the page | Delivered. With the wrong partner it fails, which the page now says |
+
+Corrected after trying: how to search the SFTP log, which partner a replay must use, and that intake follows
+up to a minute after PostgreSQL.

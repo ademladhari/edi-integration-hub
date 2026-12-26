@@ -730,3 +730,20 @@ before it.
   It is mounted in a folder of its own: with the archive's folder, Compose silently keeps the real archive.
 - **Found that way:** if an alert ends and comes back within a minute, there is no second email. Alertmanager
   takes it for the same one. That is right for people, but the drill has to start in quiet.
+
+## Step 18 – Runbook
+
+### The pages were tried out where that was safe
+
+- **What:** most commands were run on the stack, and four procedures were followed: resend, reprocess, rotate
+  a key, and replay. Resend and reprocess went through the API, which the dashboard's buttons call as well. A
+  test checks that every alert has a complete page and that no link between pages is broken.
+- **Not tried yet:** the clicks in RabbitMQ's web page, `docker builder prune`, and following each alert page
+  from start to end. The plan does the last one in step 22.
+- **Changed after trying:** the SFTP log is full of our own logins, so the page now says how to search it. The
+  replay page now warns that a file must go back under its own partner.
+
+### Known gap: a dead message can't be closed
+
+- **What:** if the ERP will never take a message, it stays DEAD, and its alert goes on. The runbook says to
+  silence it. A "close" action would need a new status, so it isn't built without a decision.
