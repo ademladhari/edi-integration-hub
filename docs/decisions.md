@@ -687,3 +687,46 @@ before it.
 - **What:** Grafana reads `ops/grafana/dashboards/*.json` and refuses to save changes from the browser.
   A test compares what it shows with the files.
 - **How to change one:** edit it in the browser, copy its JSON from there, and paste it into the file.
+
+## Step 17 – Alerts
+
+### Two alerts more than the plan's list
+
+- **What:** MessagesFailed, for messages that wait for a corrected mapping or rules file, and
+  PoisonQueueNotEmpty, for queue entries that no service can handle. ServiceDown also covers PostgreSQL
+  and services that answer but have stopped working.
+- **Why:** the plan says that a mapping error raises an alert, but its list has none for it. And without
+  the second one, a message could be stuck with nobody knowing.
+
+### The banner asks Alertmanager, without a webhook
+
+- **What:** the plan sends alerts to the API as a webhook. Here the API asks Alertmanager for the active
+  ones whenever the dashboard wants to show them. That was already built in step 15.
+- **Why:** a webhook only says what changes. The API would have to remember all of it, and would miss what
+  happens while it is down or restarts. Asking always gives the truth.
+
+### An alert that only follows from another one is held back
+
+- **What:** if PostgreSQL is down, the email names PostgreSQL, and not intake, which can't run without it.
+  Alertmanager has five such rules.
+- **Limit:** a second, independent fault of the same kind stays hidden until the first one is solved.
+
+### Alerts look at the state, not at a single event
+
+- HighRejectRate needs at least five messages in ten minutes. A small partner's one bad file is no trend.
+- QueueBacklogGrowing also comes if a long queue stands still. Then nobody takes anything out.
+- SftpPollFailing only comes if no look works at all. One that fails now and then is normal.
+- A broken `partner.yaml` counts as a failed look, because nobody collects that partner's files.
+
+### Emails have our own text
+
+- **What:** what is wrong, since when, and a link to the runbook page. The usual template shows a table of
+  labels, and links to an address that only exists inside Docker.
+
+### Every alert was caused for real
+
+- **What:** `make alert-drill` causes each condition on the running stack and measures the time until the
+  email. For the full disk, intake gets a disk of 10 MB for a few minutes, so the real one isn't filled.
+  It is mounted in a folder of its own: with the archive's folder, Compose silently keeps the real archive.
+- **Found that way:** if an alert ends and comes back within a minute, there is no second email. Alertmanager
+  takes it for the same one. That is right for people, but the drill has to start in quiet.

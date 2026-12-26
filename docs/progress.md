@@ -3,8 +3,9 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 17, alerts. Still open from step 15: Adem's checkpoint, a good
-and a broken file through FileZilla.
+**Next:** step 19, outbound order responses. Step 18 is written, but stays open until its alert pages have
+been followed in the failure tests of step 22. Still open for Adem: a good and a broken file through
+FileZilla (step 15), and reading two runbook pages and resending dead messages (step 18).
 
 ## Phase 1 – EDI core library
 
@@ -30,7 +31,7 @@ and a broken file through FileZilla.
 ## Phase 3 – Monitoring and operations
 
 - [x] 16\. Metrics and Grafana dashboards
-- [ ] 17\. Alerts
+- [x] 17\. Alerts
 - [ ] 18\. Runbook
 
 ## Phase 4 – Outbound messages, load test, failure tests
@@ -297,7 +298,7 @@ Run on 2026-12-26 on Adem's laptop, with the real images.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Every panel shows data after some traffic | `pytest tests/e2e/test_monitoring.py` | Pass: each query of the 24 panels, asked through Grafana |
+| Every panel shows data after some traffic | `pytest tests/e2e/test_monitoring.py` | Pass: each query of the 25 panels, asked through Grafana |
 | Every panel has a one-line description | `make test` | Pass, and every `hub_` metric in a panel exists in the code |
 | Grafana shows what is in the repo, and can't be changed in the browser | `pytest tests/e2e/test_monitoring.py` | Pass |
 | The dashboards, looked at | `make demo-traffic` | 182 files in 2 minutes; p95 end to end 1.3 s |
@@ -307,3 +308,47 @@ Run on 2026-12-26 on Adem's laptop, with the real images.
 
 Found on the way: Grafana didn't notice a changed dashboard file, because Docker on Windows doesn't pass
 on the signs of a change. It now looks for itself every 15 seconds.
+
+### Step 17 – Alerts
+
+Run on 2026-12-26 on Adem's laptop, with the real images.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every rule has a `promtool` test | `make alert-tests` | Pass, 10 rules. Each is tested for coming and for staying away |
+| The tests notice a wrong rule | 20 rules broken on purpose, one at a time | All 20 caught, after two test cases were made stricter |
+| Every condition, caused on the running stack, sends its email | `make alert-drill` | All 10, times below. Done in two halves, see below |
+| A fault that follows from another isn't reported | the same | Pass: with PostgreSQL stopped, intake is down too, but the email only names PostgreSQL |
+| Unit | `make test` | Pass, 697 tests, 1 skipped |
+| Integration | `pytest tests/integration`, in two parts | Pass, 176 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | 20 of 21. The new check of the link in the alert bar searched in the wrong place; corrected, then all 9 dashboard tests passed |
+
+Time from the cause to the email in Mailpit. "Waits" is the time that the rule waits on purpose:
+
+| Alert | Cause | Waits | Email after |
+| --- | --- | --- | --- |
+| MessagesFailed | a mapping is missing | none | 44 s |
+| PoisonQueueNotEmpty | an unreadable entry | none | 49 s |
+| DeadLetterNotEmpty | the ERP refuses an order | none | 49 s |
+| PartnerSilent | nothing for longer than agreed | 1 min | 1 min 38 s |
+| ServiceDown | PostgreSQL stops | 1 min | 1 min 45 s |
+| ServiceDown | delivery is stopped | 1 min | 1 min 48 s |
+| SftpPollFailing | no SFTP server | 2 min window, then 2 min | 4 min 28 s |
+| ArchiveDiskAlmostFull | a small disk is 95% full | 5 min | 5 min 47 s |
+| QueueBacklogGrowing | the ERP needs 8 s per message | 5 min | 8 min 29 s |
+| DeliveryLatencyHigh | the ERP needs 8 s per message | 10 min | 11 min 09 s |
+| HighRejectRate | every second file is broken | 15 min | 15 min 39 s |
+
+These are from one run each. 30 s of every time is Alertmanager, which waits for more alerts of the same kind.
+
+The drill needed three starts. Each failure was in the drill, and no rule had to change:
+
+1. DeadLetterNotEmpty had ended less than a minute before, so its return sent no second email. The drill now
+   begins with a quiet minute.
+2. The small disk for ArchiveDiskAlmostFull had no effect, as Compose kept the real archive. It has a folder
+   of its own now. The times of the first four alerts in the table and of its last three are from this start.
+3. Only the half with the services, where the other times are from. All emails came, but intake wasn't back
+   in time after PostgreSQL. Docker waits up to a minute after several crashes. The drill now starts intake
+   by hand, and this was tested alone.
+
+So the drill hasn't yet run from start to end in one go.

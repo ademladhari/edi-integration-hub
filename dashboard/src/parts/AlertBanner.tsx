@@ -16,9 +16,14 @@ export function AlertBanner() {
   return (
     <ul className="alerts" role="alert">
       {data.alerts.map((alert) => (
-        <li key={`${alert.name} ${alert.since}`}>
+        <li key={`${alert.name} ${alert.summary}`}>
           <strong>{alert.name}</strong> {alert.summary}{" "}
-          <span className="since">since {when(alert.since)}</span>
+          <span className="since">since {when(alert.since)}</span>{" "}
+          {alert.runbook_url && (
+            <a href={alert.runbook_url} target="_blank" rel="noreferrer">
+              What to do
+            </a>
+          )}
         </li>
       ))}
     </ul>

@@ -371,12 +371,13 @@ async def test_alerts(hub: Hub, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -
     def answer(request: httpx.Request) -> httpx.Response:
         alert = {
             "labels": {"alertname": "DeadMessages", "severity": "critical"},
-            "annotations": {"summary": "3 messages are dead"},
+            "annotations": {"summary": "3 messages are dead", "runbook_url": "https://hub/page"},
             "startsAt": "2026-12-26T10:00:00Z",
             "status": {"state": "active"},
         }
         silenced = alert | {"status": {"state": "suppressed"}}
-        return httpx.Response(200, json=[alert, silenced])
+        odd = alert | {"annotations": {"summary": "odd", "runbook_url": "javascript:alert(1)"}}
+        return httpx.Response(200, json=[alert, silenced, odd])
 
     fake = httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://alerts")
     services = app.state.services
@@ -385,8 +386,9 @@ async def test_alerts(hub: Hub, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -
     ))  # fmt: skip
     found = await hub.get("/api/alerts")
     assert found["reachable"] is True
-    assert [(a["name"], a["severity"], a["summary"]) for a in found["alerts"]] == [
-        ("DeadMessages", "critical", "3 messages are dead")
+    assert [(a["severity"], a["summary"], a["runbook_url"]) for a in found["alerts"]] == [
+        ("critical", "3 messages are dead", "https://hub/page"),
+        ("critical", "odd", None),
     ]
 
 

@@ -111,7 +111,13 @@ export interface PartnerHealth {
 
 export interface Alerts {
   reachable: boolean;
-  alerts: { name: string; severity: string; summary: string; since: string }[];
+  alerts: {
+    name: string;
+    severity: string;
+    summary: string;
+    runbook_url: string | null;
+    since: string;
+  }[];
 }
 
 export interface Outcome {

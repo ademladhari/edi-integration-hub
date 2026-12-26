@@ -39,5 +39,6 @@ control reference counts as a duplicate: it is recorded, but not processed again
 
 The hub reads these folders all the time, so it notices the new partner without a restart.
 
-If `partner.yaml` has a mistake, this partner's files stay in the inbox until it is corrected. The log
-of the intake service says what is wrong. Other partners aren't affected.
+If `partner.yaml` has a mistake, this partner's files stay in the inbox until it is corrected. An
+alert comes after about four minutes, and the log of the intake service says what is wrong. Other
+partners aren't affected.

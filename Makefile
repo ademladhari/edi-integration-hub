@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send demo-traffic status logs down e2e
+.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send demo-traffic alert-tests alert-drill status logs restart down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -18,8 +18,11 @@ help:
 	@echo "smoke      check that every part of the running stack works"
 	@echo "send       upload a file as a partner: make send FILE=order.edi PARTNER=partner-b"
 	@echo "demo-traffic  send files for some minutes: make demo-traffic MINUTES=2"
+	@echo "alert-tests  test the alert rules and check the settings of Alertmanager"
+	@echo "alert-drill  cause every alert on the running stack, about 25 minutes"
 	@echo "status     show the containers and their health"
-	@echo "logs       show the last log lines of every container"
+	@echo "logs       show the last log lines: make logs, or make logs SERVICE=intake"
+	@echo "restart    restart one service: make restart SERVICE=intake"
 	@echo "down       stop the stack and delete its data"
 	@echo "keys       create SSH keys and passwords, if missing (make up does this)"
 	@echo "e2e        end-to-end tests on the running stack, some of which stop services"
@@ -68,11 +71,26 @@ MINUTES := 2
 demo-traffic:
 	$(RUN) python tools/stack/traffic.py --minutes $(MINUTES)
 
+# Relative paths, because Git Bash on Windows would rewrite /etc/... into a Windows path.
+alert-tests: keys
+	$(COMPOSE) run --rm --no-deps -T --entrypoint promtool prometheus test rules ../etc/prometheus/tests/alerts.yml
+	$(COMPOSE) run --rm --no-deps -T --entrypoint amtool alertmanager check-config ../etc/alertmanager/alertmanager.yml
+
+# PART=messages or PART=services for one half of it.
+PART := all
+alert-drill:
+	$(RUN) python tools/stack/alert_drill.py $(PART)
+
 status:
 	$(COMPOSE) ps --all
 
+# Without a service: all of them.
+SERVICE :=
 logs:
-	$(COMPOSE) logs --tail 50
+	$(COMPOSE) logs --tail 50 $(SERVICE)
+
+restart:
+	$(COMPOSE) restart $(SERVICE)
 
 # Deletes the containers, the network and all stored data. The keys and .env stay.
 down:

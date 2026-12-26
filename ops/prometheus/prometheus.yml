@@ -7,6 +7,8 @@ alerting:
     - static_configs:
         - targets: ["alertmanager:9093"]
 
+rule_files: [alerts.yml]
+
 # Every target gets a label `service`, named after its container.
 scrape_configs:
   - job_name: prometheus

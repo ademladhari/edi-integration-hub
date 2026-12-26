@@ -1,0 +1,100 @@
+# When to tell a person. Each alert has a page in docs/runbook that says what to do.
+# The tests are in tests/alerts.yml: run them with `make alert-tests`.
+groups:
+  - name: hub
+    rules:
+      # Three kinds of down: it doesn't answer, the API can't reach the database, or it answers
+      # but has stopped working. The extra label keeps `or` from dropping the third kind.
+      - alert: ServiceDown
+        expr: |
+          min by (service) (
+            up
+            or label_replace(hub_database_up, "service", "postgres", "", "")
+            or label_replace(time() - hub_worker_alive_timestamp_seconds{service=~"processor|delivery"} < bool 60, "check", "alive", "", "")
+            or label_replace(sum by (service) (rate(hub_sftp_polls_total[2m])) > bool 0, "check", "alive", "", "")
+          ) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }} is down or has stopped working"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ServiceDown.md
+
+      - alert: PartnerSilent
+        expr: |
+          time() - hub_partner_last_message_timestamp_seconds
+          > on (partner) hub_partner_silence_limit_seconds
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.partner }} has sent nothing for {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/PartnerSilent.md
+
+      # At least 5 messages, so that one bad file of a small partner doesn't wake anybody.
+      - alert: HighRejectRate
+        expr: |
+          sum by (partner) (rate(hub_messages_total{status="REJECTED"}[10m]))
+          / sum by (partner) (rate(hub_messages_total{status=~"REJECTED|VALIDATED"}[10m])) > 0.2
+          and sum by (partner) (increase(hub_messages_total{status=~"REJECTED|VALIDATED"}[10m])) >= 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the messages from {{ $labels.partner }} are rejected"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/HighRejectRate.md
+
+      - alert: DeadLetterNotEmpty
+        expr: sum by (partner) (hub_open_messages{status="DEAD"}) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} message(s) from {{ $labels.partner }} didn't reach the ERP"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/DeadLetterNotEmpty.md
+
+      - alert: MessagesFailed
+        expr: sum by (partner) (hub_open_messages{status="FAILED"}) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} message(s) from {{ $labels.partner }} wait for a corrected mapping or rules file"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/MessagesFailed.md
+
+      - alert: PoisonQueueNotEmpty
+        expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue="edi.poison"}) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} queue entry(s) that no service can handle"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/PoisonQueueNotEmpty.md
+
+      - alert: DeliveryLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(hub_end_to_end_seconds_bucket[5m]))) > 10
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Slow: 95% of the messages take up to {{ $value | humanizeDuration }}, the target is 10s"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/DeliveryLatencyHigh.md
+
+      # Also if it stays the same: then nobody is taking anything out.
+      - alert: QueueBacklogGrowing
+        expr: |
+          sum by (queue) (rabbitmq_detailed_queue_messages{queue=~"edi.received|edi.mapped"}) > 100
+          and sum by (queue) (deriv(rabbitmq_detailed_queue_messages{queue=~"edi.received|edi.mapped"}[5m])) >= 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} messages wait in {{ $labels.queue }}, and they don't get fewer"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/QueueBacklogGrowing.md
+
+      - alert: SftpPollFailing
+        expr: |
+          sum by (partner) (rate(hub_sftp_polls_total{result="failed"}[2m])) > 0
+          unless sum by (partner) (rate(hub_sftp_polls_total{result="ok"}[2m])) > 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Files from {{ $labels.partner }} aren't being collected"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/SftpPollFailing.md
+
+      - alert: ArchiveDiskAlmostFull
+        expr: min(hub_archive_disk_free_bytes / hub_archive_disk_size_bytes) < 0.1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the archive disk is free"
+          runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ArchiveDiskAlmostFull.md

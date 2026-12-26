@@ -1,16 +1,39 @@
-# Alerts go to Mailpit, the test inbox. The rules that raise them come in step 17.
+# Who is told, and how. Alerts go to Mailpit, the test inbox. The hub's dashboard asks Alertmanager
+# itself for what is active (see step 17 in docs/decisions.md).
 global:
   smtp_smarthost: mailpit:1025
   smtp_from: alerts@edi-hub.test
   smtp_require_tls: false
 
+templates: [email.tmpl]
+
 route:
   receiver: operator-email
-  # Without this, a new kind of alert would wait for minutes behind one that is already known.
+  # One email per kind of alert, also if ten partners have the same problem.
   group_by: [alertname]
+  group_wait: 30s # time for the others of the same kind, and for the cause to arrive (see below)
+  group_interval: 1m
+  repeat_interval: 4h
+
+# An alert that is only the consequence of another one is held back. The cause is enough.
+inhibit_rules:
+  - source_matchers: [alertname="ServiceDown", service="postgres"]
+    target_matchers: [alertname="ServiceDown", service="intake"]
+  - source_matchers: [alertname="ServiceDown", service="rabbitmq"]
+    target_matchers: [alertname="ServiceDown", service=~"processor|delivery"]
+  - source_matchers: [alertname="ServiceDown", service=~"intake|api|postgres|rabbitmq"]
+    target_matchers: [alertname="PartnerSilent"]
+  - source_matchers: [alertname="ServiceDown", service=~"processor|delivery|postgres|rabbitmq"]
+    target_matchers: [alertname=~"QueueBacklogGrowing|DeliveryLatencyHigh"]
+  - source_matchers: [alertname="SftpPollFailing"]
+    target_matchers: [alertname="PartnerSilent"]
+    equal: [partner]
 
 receivers:
   - name: operator-email
     email_configs:
       - to: operator@edi-hub.test
         send_resolved: true
+        headers: {Subject: '{{ template "hub.subject" . }}'}
+        html: '{{ template "hub.html" . }}'
+        text: '{{ template "hub.text" . }}'

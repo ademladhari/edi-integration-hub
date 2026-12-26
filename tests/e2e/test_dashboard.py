@@ -207,13 +207,18 @@ async def test_partner_cards(page: Page, stack: Stack, partner_a: Partner, run: 
 async def test_active_alerts_are_shown_on_every_page(page: Page, stack: Stack) -> None:
     alert = {
         "labels": {"alertname": "TestAlert", "severity": "critical"},
-        "annotations": {"summary": "Raised by a test"},
+        "annotations": {"summary": "Raised by a test", "runbook_url": "https://hub.test/page"},
     }
     port = stack.env["ALERTMANAGER_PORT"]
     async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}/api/v2") as alertmanager:
         (await alertmanager.post("/alerts", json=[alert])).raise_for_status()
-        banner = page.get_by_role("alert").get_by_text("Raised by a test")
-        await expect(banner).to_be_visible()
-        over = alert | {"endsAt": "2020-01-01T00:00:00Z"}
-        (await alertmanager.post("/alerts", json=[over])).raise_for_status()
+        banner = (
+            page.get_by_role("alert").get_by_role("listitem").filter(has_text="Raised by a test")
+        )
+        try:
+            link = banner.get_by_role("link", name="What to do")
+            await expect(link).to_have_attribute("href", "https://hub.test/page")
+        finally:
+            over = alert | {"endsAt": "2020-01-01T00:00:00Z"}
+            (await alertmanager.post("/alerts", json=[over])).raise_for_status()
         await expect(banner).to_have_count(0)

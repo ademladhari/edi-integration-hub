@@ -160,6 +160,8 @@ class Alert(BaseModel):
     name: str
     severity: str
     summary: str
+    runbook_url: str | None
+    """The page that says what to do."""
     since: datetime
 
 
@@ -185,12 +187,18 @@ async def alerts(services: Needs) -> Alerts:
                 name=alert["labels"].get("alertname", "alert"),
                 severity=alert["labels"].get("severity", "warning"),
                 summary=alert["annotations"].get("summary", ""),
+                runbook_url=_web_address(alert["annotations"].get("runbook_url", "")),
                 since=alert["startsAt"],
             )
             for alert in found
             if alert["status"]["state"] == "active"
         ],
     )
+
+
+def _web_address(text: str) -> str | None:
+    """It becomes a link on the dashboard, so nothing but a web address may get through."""
+    return text if text.startswith(("https://", "http://")) else None
 
 
 # --- For machines ---------------------------------------------------------------------------

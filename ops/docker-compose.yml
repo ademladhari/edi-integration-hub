@@ -161,7 +161,7 @@ services:
   alertmanager:
     <<: *defaults
     image: prom/alertmanager:v0.35.1
-    labels: {edi-hub.config: "2"} # raise this after a change in its settings, so that `make up` applies it
+    labels: {edi-hub.config: "3"} # raise this after a change in its settings, so that `make up` applies it
     ports: ["127.0.0.1:${ALERTMANAGER_PORT}:9093"]
     volumes:
       - alertmanager-data:/alertmanager
