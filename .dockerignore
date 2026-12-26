@@ -1,0 +1,15 @@
+# Only what the service images need. Keys, passwords and data stay out.
+*
+!pyproject.toml
+!uv.lock
+!libs
+!services
+!specs/d96a
+!specs/syntax3
+!ops/services/entrypoint.sh
+!dashboard
+dashboard/node_modules
+dashboard/dist
+dashboard/test-results
+dashboard/playwright-report
+**/__pycache__

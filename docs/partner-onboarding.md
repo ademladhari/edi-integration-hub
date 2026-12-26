@@ -1,0 +1,35 @@
+# Connecting a trading partner
+
+What we agree with a partner before the first file, and how we add them.
+
+## What we tell the partner
+
+| Topic | Rule |
+| --- | --- |
+| Transport | SFTP with an SSH key. No passwords. |
+| Their folder `/inbox` | They put files for us here. |
+| Their folder `/outbox` | We put acknowledgements (CONTRL) here. They collect and delete them. |
+| File names | Anything ending in `.edi`. We ignore every other name. |
+| **Uploading** | **Upload as `name.edi.tmp`, then rename to `name.edi`.** |
+| Size | At most 20 MB per file. |
+| Format | UN/EDIFACT D.96A: ORDERS, DESADV, INVOIC. |
+| Control reference | A new one in every interchange (UNB, element 5). |
+
+The renaming matters. An upload takes time, and we look into the inbox every two seconds. Without
+it, we could read a file that is only half there. Renaming happens in one instant, so a file with
+its final name is always complete.
+
+A file moves to `/inbox/processed` once we have stored it safely. The same content under the same
+control reference counts as a duplicate: it is recorded, but not processed again.
+
+## What we do
+
+1. Add the partner to `SFTP_PARTNERS` in `.env`, and run `make up`. This creates the key pair and the
+   account.
+2. Add a folder `mappings/partners/<account name>` with a `partner.yaml`:
+
+   ```yaml
+   name: Example Trading GmbH
+   ```
+
+The hub reads these folders all the time, so it notices the new partner without a restart.

@@ -4,7 +4,16 @@ version = "0.1.0"
 description = "What every hub service shares: database, message lifecycle, queues, SFTP and settings"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = ["alembic>=1.16", "asyncpg>=0.30", "pydantic-settings>=2.10", "sqlalchemy[asyncio]>=2.0.40"]
+dependencies = [
+    "aio-pika>=9.5",
+    "alembic>=1.16",
+    "asyncpg>=0.30",
+    "asyncssh>=2.21",
+    "prometheus-client>=0.22",
+    "pydantic-settings>=2.10",
+    "pyyaml>=6.0",
+    "sqlalchemy[asyncio]>=2.0.40",
+]
 
 [project.scripts]
 hub-migrate = "hub_common.migrate:main"

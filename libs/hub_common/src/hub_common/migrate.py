@@ -9,7 +9,7 @@ from alembic.config import Config
 from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from hub_common.settings import HubSettings
+from hub_common.settings import DatabaseSettings
 
 LOCK = 7_346_001  # any fixed number: services that start together wait for each other
 
@@ -39,7 +39,7 @@ async def migrate(url: str, target: str = "head", down: bool = False) -> None:
 
 def main() -> None:
     target = sys.argv[1] if len(sys.argv) > 1 else "head"
-    asyncio.run(migrate(HubSettings().database_url, target))
+    asyncio.run(migrate(DatabaseSettings().database_url, target))
 
 
 if __name__ == "__main__":

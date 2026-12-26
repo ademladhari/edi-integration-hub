@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 10, intake service.
+**Next:** step 12, mapping engine, then step 11 (see docs/decisions.md).
 
 ## Phase 1 – EDI core library
 
@@ -19,7 +19,7 @@ pass. Each check gets its command and a one-line result below.
 
 - [x] 8\. Local stack with Docker Compose
 - [x] 9\. Database and message lifecycle
-- [ ] 10\. Intake service (SFTP)
+- [x] 10\. Intake service (SFTP)
 - [ ] 11\. Processor service
 - [ ] 12\. Mapping engine
 - [ ] 13\. Delivery service and mock ERP
@@ -187,3 +187,16 @@ Run on 2026-12-26 in the cloud container, against PostgreSQL 16 in Docker (the l
 | Five services migrating at once | `make integration` | Pass, they wait for each other |
 | Two services changing one message | `make integration` | Pass, the second is refused and leaves no trace |
 | CI runs the migrations on a real PostgreSQL | job "Database tests" in `ci.yml` | Added, runs with the next push |
+
+### Step 10 – Intake service
+
+Run on 2026-12-26 in the cloud container (RabbitMQ 4.4.2, PostgreSQL 16).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| 50 files become 50 RECEIVED rows | `make integration` | Pass |
+| The same file twice gives one DUPLICATE | `make integration`, `make e2e` | Pass, also with the same name, another name, or the same file time |
+| Killing the container mid-batch | `make e2e`: 300 files, `docker kill` twice | Pass: 300 rows, 300 different contents, 0 duplicates |
+| A crash before or after each single step | `make integration` | Pass, 12 cases: nothing lost, nothing doubled |
+| Tests notice bugs | six bugs added one at a time, then removed | All caught, two only after adding a test for each |
+| How RabbitMQ really treats failed messages | `make integration` | Pass: growing waits, then `edi.dead`; no limit for trouble on our side; 21 crashes, then `edi.poison` |

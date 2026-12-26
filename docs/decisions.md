@@ -399,3 +399,53 @@ for the version (D.3) and as a second source for the structure.
 - **What:** `make integration` uses the servers of `make up`, but creates and drops a database of its
   own. The CI job uses a PostgreSQL service container instead.
 - **pytest-asyncio** is new: the services are asynchronous, and pytest can't await tests by itself.
+
+## Step 10 – Intake service
+
+### How intake tells an interrupted file from a duplicate
+
+- **Problem:** after a crash, the file is still in the inbox and already in the database. That looks
+  exactly like the partner sending it twice.
+- **What:** intake stores the file's name and time, and writes `collected_at` only after the file has
+  left the inbox. Same name, same time and no `collected_at` means "carry on". Anything else is a
+  duplicate.
+- **Consequence:** after a crash, a file may be queued twice. The processor therefore checks the status
+  first, and a second notice changes nothing.
+
+### Which delayed-retry type to use (measured on RabbitMQ 4.4.2)
+
+With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
+
+| Handed back with | `x-delayed-retry-type` | What happens |
+| --- | --- | --- |
+| `reject(requeue=True)` | `failed` | tries after 0.3, 0.6, 0.9 and 0.9 s, then dead-lettered: limit 4 means 5 tries |
+| `nack(requeue=True)` | `failed` | repeated at once, forever |
+| `nack(requeue=True)` | `all` | repeated every 0.3 s, forever |
+
+- **For ERP failures (`edi.mapped`):** `reject` with `failed`. The wait grows and there is an end.
+- **For trouble on our side (`edi.received`, `edi.dead`):** `nack` with `all`. If our database is away,
+  waiting is right and giving up is not.
+- **Rejected:** `nack` with `failed`, the combination one would try first. It is an endless loop.
+
+### A fourth queue, `edi.poison`
+
+- **What:** a message that crashes its consumer more than 20 times (RabbitMQ's default limit) goes there.
+- **Why:** otherwise RabbitMQ would drop it.
+
+### Partners are folders
+
+- **What:** a partner exists if `mappings/partners/<name>/partner.yaml` does. Intake copies them to the
+  database at every poll. The folder's name is the SFTP account.
+- **Why:** step 12 asks for a new partner without a change in the code.
+
+### One image for all Python services
+
+- **What:** `ops/services/Dockerfile` builds one image, and Compose starts it with different commands.
+- **Why:** they share almost all their dependencies. One image builds faster and takes less disk space.
+- The services run as a user without special rights. The entrypoint copies the hub's private key for
+  that user, because on Linux only the key's owner may read the original.
+
+### Files that are too large stay in the inbox
+
+- **What:** intake ignores files over 20 MB and logs an error.
+- **Why:** reading them could use up its memory. The onboarding guide tells partners the limit.

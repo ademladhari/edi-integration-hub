@@ -8,7 +8,41 @@ x-defaults: &defaults
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
 
+# The hub's own services: one image, one command each.
+x-hub: &hub
+  <<: *defaults
+  build: {context: .., dockerfile: ops/services/Dockerfile}
+  image: edi-hub/services
+  pull_policy: never # it only exists on this computer
+  environment: &hub-environment
+    HUB_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    HUB_BROKER_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+    HUB_ARCHIVE: /data/archive
+    HUB_SFTP_HOST: sftp
+    HUB_SFTP_KEY: /run/hub/hub
+    HUB_SFTP_KNOWN_HOSTS: /run/hub/known_hosts
+  volumes:
+    - archive:/data/archive
+    - ../mappings:/app/mappings:ro
+    - ../keys/hub:/run/keys/hub:ro
+    - ../keys/known_hosts:/run/keys/known_hosts:ro
+  depends_on: &hub-needs
+    postgres: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    sftp: {condition: service_healthy}
+  mem_limit: 256m
+  healthcheck:
+    test: ["CMD", "python", "-m", "hub_common.health"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+
 services:
+  intake: # collects files from the partners' inboxes
+    <<: *hub
+    command: ["python", "-m", "hub_intake"]
+
   postgres:
     <<: *defaults
     image: postgres:18.7
@@ -123,6 +157,7 @@ services:
       retries: 10
 
 volumes:
+  archive:
   postgres-data:
   rabbitmq-data:
   sftp-data:

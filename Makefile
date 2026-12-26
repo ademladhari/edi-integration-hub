@@ -19,7 +19,7 @@ help:
 	@echo "logs       show the last log lines of every container"
 	@echo "down       stop the stack and delete its data"
 	@echo "keys       create SSH keys and passwords, if missing (make up does this)"
-	@echo "e2e        end-to-end test (Phase 2, not built yet)"
+	@echo "e2e        end-to-end tests on the running stack, some of which stop services"
 
 install:
 	uv sync --locked
@@ -64,6 +64,5 @@ logs:
 down:
 	$(COMPOSE) down --volumes --remove-orphans
 
-# Not built yet. This fails on purpose, so nobody mistakes it for passing.
 e2e:
-	@echo "make e2e arrives later in Phase 2, once the pipeline runs" && exit 1
+	$(RUN) pytest tests/e2e

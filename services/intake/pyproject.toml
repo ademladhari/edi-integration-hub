@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Polls partner SFTP inboxes and queues new files"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = []
+dependencies = ["edi-core", "hub-common"]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.15"]
