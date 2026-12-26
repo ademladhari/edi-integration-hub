@@ -20,7 +20,7 @@ from uuid import UUID, uuid4
 
 from aio_pika.abc import AbstractChannel
 from prometheus_client import Counter, Histogram
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from edi_core import DEFAULT_RULES, Directory, Issue, RuleSettings, parse, read_rule_settings
@@ -109,6 +109,7 @@ class Processor:
                 message.order_number = storable(finding.order_number)
                 message.issues = [analysis.issue_as_json(issue) for issue in finding.issues]
             await session.flush()  # the messages must exist before their history
+            await _describe_copies(session, messages[0])
             for message, finding in zip(messages, findings, strict=True):
                 status = Status.VALIDATED if finding.accepted else Status.REJECTED
                 detail = {"errors": len(finding.issues)} if not finding.accepted else None
@@ -224,6 +225,21 @@ class Processor:
             answer.sent_at = datetime.now(UTC)
         verdict = "accepted" if answer.accepted else "rejected"
         log.info("%s: %s sent (%s)", interchange.partner_id, answer.file_name, verdict)
+
+
+async def _describe_copies(session: AsyncSession, first: Message) -> None:
+    """Copies that arrived before we knew what the original is."""
+    copies = select(Interchange.id).where(Interchange.duplicate_of == first.interchange_id)
+    await session.execute(
+        update(Message)
+        .where(Message.interchange_id.in_(copies))
+        .values(
+            message_type=first.message_type,
+            reference=first.reference,
+            document_number=first.document_number,
+            order_number=first.order_number,
+        )
+    )
 
 
 async def _load(session: AsyncSession, interchange_id: UUID) -> tuple[Interchange, list[Message]]:

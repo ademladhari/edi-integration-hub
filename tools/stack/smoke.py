@@ -27,6 +27,7 @@ def main() -> int:
         "Prometheus": check_prometheus,
         "Grafana": check_grafana,
         "Alert email": check_alert_email,
+        "Hub API": check_api,
     }
     failed = 0
     for name, check in checks.items():
@@ -71,23 +72,26 @@ def check_sftp(env: dict[str, str]) -> str:
 
 
 async def _use_sftp(port: int, partners: list[str]) -> None:
-    """Do what partners and the hub will do: upload as .tmp, rename, fetch, move away."""
+    """Do what partners and the hub do: upload as .tmp, rename, fetch, move away.
+
+    The name doesn't end in .edi, or the intake service would take the file as a real one.
+    """
     for partner in partners:
         name = "smoke-test"
         async with _connect(port, partner, key=partner) as client:
             await client.makedirs("/inbox", exist_ok=True)
             async with client.open(f"/inbox/{name}.tmp", "wb") as file:
                 await file.write(b"hello")
-            await client.posix_rename(f"/inbox/{name}.tmp", f"/inbox/{name}.edi")
+            await client.posix_rename(f"/inbox/{name}.tmp", f"/inbox/{name}.done")
             if sorted(await client.listdir("/")) != [".", "..", "inbox", "outbox"]:
                 raise RuntimeError(f"{partner} sees more than its own folders")
         async with _connect(port, partner, key="hub") as client:
-            async with client.open(f"/inbox/{name}.edi", "rb") as file:
+            async with client.open(f"/inbox/{name}.done", "rb") as file:
                 content: object = await file.read()  # bytes, though its type says str
                 if content != b"hello":
                     raise RuntimeError("the hub read something else than was uploaded")
-            await client.posix_rename(f"/inbox/{name}.edi", f"/inbox/processed/{name}.edi")
-            await client.remove(f"/inbox/processed/{name}.edi")
+            await client.posix_rename(f"/inbox/{name}.done", f"/inbox/processed/{name}.done")
+            await client.remove(f"/inbox/processed/{name}.done")
     try:
         async with _connect(port, partners[0], key=partners[1]):
             pass
@@ -143,19 +147,26 @@ def check_grafana(env: dict[str, str]) -> str:
 def check_alert_email(env: dict[str, str]) -> str:
     """Raise a test alert and wait for its email."""
     name = f"SmokeTest{int(time.time())}"
-    alert = [{"labels": {"alertname": name}, "annotations": {"summary": "make smoke"}}]
+    alert = {"labels": {"alertname": name}, "annotations": {"summary": "make smoke"}}
+    _post_alert(env, alert)
+    try:
+        for _ in range(45):  # Alertmanager waits 30 s to group alerts that belong together
+            mails = _get_json(env["MAILPIT_PORT"], "/api/v1/messages")["messages"]
+            if any(name in mail["Subject"] for mail in mails):
+                return "a test alert arrives in the Mailpit inbox"
+            time.sleep(1)
+    finally:
+        _post_alert(env, alert | {"endsAt": "2020-01-01T00:00:00Z"})  # it is over
+    raise RuntimeError("the test alert never reached Mailpit")
+
+
+def _post_alert(env: dict[str, str], alert: dict[str, Any]) -> None:
     request = urllib.request.Request(
         f"http://{HOST}:{env['ALERTMANAGER_PORT']}/api/v2/alerts",
-        json.dumps(alert).encode(),
+        json.dumps([alert]).encode(),
         {"Content-Type": "application/json"},
     )
     urllib.request.urlopen(request, timeout=5).close()
-    for _ in range(45):  # Alertmanager waits 30 s to group alerts that belong together
-        mails = _get_json(env["MAILPIT_PORT"], "/api/v1/messages")["messages"]
-        if any(name in mail["Subject"] for mail in mails):
-            return "a test alert arrives in the Mailpit inbox"
-        time.sleep(1)
-    raise RuntimeError("the test alert never reached Mailpit")
 
 
 def _get_json(port: str, path: str, user: str = "", password: str = "") -> Any:
@@ -165,6 +176,18 @@ def _get_json(port: str, path: str, user: str = "", password: str = "") -> Any:
         request.add_header("Authorization", f"Basic {token}")
     with urllib.request.urlopen(request, timeout=10) as response:
         return json.load(response)
+
+
+def check_api(env: dict[str, str]) -> str:
+    """Asks through the API what intake has written to the database."""
+    request = urllib.request.Request(
+        f"http://{HOST}:{env['API_PORT']}/api/partners", headers={"X-API-Key": env["API_KEY"]}
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        partners = [partner["id"] for partner in json.load(response) if partner["active"]]
+    if not partners:
+        raise RuntimeError("the hub knows no partners, is intake running?")
+    return f"knows {', '.join(partners)}"
 
 
 if __name__ == "__main__":

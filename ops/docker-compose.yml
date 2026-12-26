@@ -59,6 +59,7 @@ services:
     command: ["uvicorn", "--factory", "hub_api.app:app", "--host", "0.0.0.0", "--no-access-log"]
     environment:
       <<: *hub-environment
+      HUB_DASHBOARD: /app/dashboard
       HUB_DASHBOARD_USER: ${DASHBOARD_USER}
       HUB_DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?run make keys first}
       HUB_API_KEY: ${API_KEY:?run make keys first}
@@ -160,6 +161,7 @@ services:
   alertmanager:
     <<: *defaults
     image: prom/alertmanager:v0.35.1
+    labels: {edi-hub.config: "2"} # raise this after a change in its settings, so that `make up` applies it
     ports: ["127.0.0.1:${ALERTMANAGER_PORT}:9093"]
     volumes:
       - alertmanager-data:/alertmanager

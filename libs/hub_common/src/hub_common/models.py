@@ -23,7 +23,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSON, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 STATUSES = (
@@ -135,8 +135,8 @@ class Message(Base):
     """The order that this message is or belongs to."""
     status: Mapped[str]
     issues: Mapped[list[dict[str, Any]]] = mapped_column(server_default=text("'[]'"))
-    document: Mapped[dict[str, Any] | None]
-    """The JSON for the ERP."""
+    document: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    """The JSON for the ERP. JSON and not JSONB, which would put the fields in another order."""
     version: Mapped[int] = mapped_column()
     """Goes up with every change, so that two services can't overwrite each other."""
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)

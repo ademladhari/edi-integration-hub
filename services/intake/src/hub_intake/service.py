@@ -11,7 +11,7 @@ import hashlib
 import logging
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from aio_pika.abc import AbstractChannel
 from prometheus_client import Counter
@@ -153,7 +153,22 @@ class Intake:
         message = Message(id=uuid4(), interchange_id=interchange.id, position=1, partner_id=partner)
         record_received(session, message, SERVICE)
         if interchange.duplicate_of:
+            await self._describe_like_original(session, message, interchange.duplicate_of)
             detail = {"original": str(interchange.duplicate_of)}
             await session.flush()
             change_status(session, message, Status.DUPLICATE, SERVICE, detail)
         return interchange, message
+
+    async def _describe_like_original(
+        self, session: AsyncSession, copy: Message, original: UUID
+    ) -> None:
+        """So that a search for the order number finds the copy too. If the original isn't
+        processed yet, the processor fills this in."""
+        message = await session.scalar(
+            select(Message).where(Message.interchange_id == original, Message.position == 1)
+        )
+        if message:
+            copy.message_type = message.message_type
+            copy.reference = message.reference
+            copy.document_number = message.document_number
+            copy.order_number = message.order_number

@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas keys up smoke status logs down e2e
+.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send status logs down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -16,6 +16,7 @@ help:
 	@echo "schemas    rebuild docs/schemas from the canonical models"
 	@echo "up         start the local stack and wait until all of it is healthy"
 	@echo "smoke      check that every part of the running stack works"
+	@echo "send       upload a file as a partner: make send FILE=order.edi PARTNER=partner-b"
 	@echo "status     show the containers and their health"
 	@echo "logs       show the last log lines of every container"
 	@echo "down       stop the stack and delete its data"
@@ -58,6 +59,10 @@ up: keys
 smoke:
 	$(RUN) python tools/stack/smoke.py
 
+PARTNER := partner-a
+send:
+	$(RUN) python tools/stack/send.py --new --partner $(PARTNER) $(FILE)
+
 status:
 	$(COMPOSE) ps --all
 
@@ -68,5 +73,7 @@ logs:
 down:
 	$(COMPOSE) down --volumes --remove-orphans
 
+# The browser is downloaded once, about 200 MB.
 e2e:
+	$(RUN) playwright install chromium
 	$(RUN) pytest tests/e2e

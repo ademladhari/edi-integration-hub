@@ -6,6 +6,8 @@ global:
 
 route:
   receiver: operator-email
+  # Without this, a new kind of alert would wait for minutes behind one that is already known.
+  group_by: [alertname]
 
 receivers:
   - name: operator-email

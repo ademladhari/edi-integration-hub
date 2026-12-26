@@ -31,6 +31,12 @@ async def test_a_file_uploaded_twice_gives_one_duplicate(
 
         await eventually(collected)
     assert stack.statuses(run).pop("DUPLICATE") == 1
+
+    async def both_have_the_number() -> None:
+        found = stack.rows("SELECT id FROM messages WHERE document_number = %s", f"{run}-0")
+        assert len(found) == 2
+
+    await eventually(both_have_the_number)
     assert len(await partner_a.files("/inbox/processed", run)) == 2
 
 

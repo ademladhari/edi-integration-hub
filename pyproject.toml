@@ -27,6 +27,7 @@ dev = [
     "hypothesis>=6.179",
     "jsonschema>=4.23",
     "mypy>=2.5",
+    "playwright>=1.60",
     "pre-commit>=4.7",
     "pydifact>=0.2.3",
     "pytest>=9.2",

@@ -1,4 +1,11 @@
-# One image for all Python services. Compose starts each with its own command.
+# One image for all Python services and the dashboard. Compose starts each with its own command.
+FROM node:24-slim AS dashboard
+WORKDIR /dashboard
+COPY dashboard/package.json dashboard/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY dashboard ./
+RUN npm run build
+
 FROM python:3.12-slim AS python
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
@@ -23,6 +30,7 @@ FROM python
 RUN useradd --system --uid 10001 --home-dir /nonexistent hub && install -d -o hub -g hub /data /data/archive /data/erp
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
+COPY --from=dashboard /dashboard/dist ./dashboard
 COPY specs/d96a ./specs/d96a
 COPY specs/syntax3 ./specs/syntax3
 COPY --chmod=755 ops/services/entrypoint.sh /entrypoint.sh

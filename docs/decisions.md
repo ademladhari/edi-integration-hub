@@ -564,3 +564,38 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 
 - **What:** `/api/partners` counts from the time it is given.
 - **Why:** only the browser knows in which time zone "today" is.
+
+## Step 15 – Dashboard
+
+### The API serves the dashboard
+
+- **What:** the image build compiles the dashboard, and the API hands out the files.
+- **Why:** one address and one login. Browser rules for requests between two addresses don't come up.
+
+### Few libraries
+
+- **What:** React and nothing else at run time. The address after `#` holds the page and its filters, and
+  a small hook loads the data again every few seconds.
+- **Rejected:** a WebSocket for live updates. Two seconds of delay are fine for an operator, and polling
+  recovers by itself after an interruption.
+
+### The browser tests are in Python and use the real stack
+
+- **What:** Playwright runs inside `make e2e`, with the same helpers that upload files as a partner.
+- **Rejected:** tests in TypeScript against an imitation of the API. They would be faster, but would not
+  notice if the two no longer fit together.
+
+### "Undelivered" instead of "dead-letter queue"
+
+- **What:** one page for DEAD and FAILED messages, since both wait for a person.
+
+### Copies carry the numbers of their original
+
+- **What:** a DUPLICATE gets the document and order number of the first copy.
+- **Why:** otherwise a search for the order number would hide that the partner sent it twice.
+
+### Found by `make smoke`
+
+- Alertmanager put all alerts into one group, so a new one could wait five minutes. They are now grouped
+  by name.
+- The smoke test uploaded a file ending in `.edi`, which the intake service rightly took.

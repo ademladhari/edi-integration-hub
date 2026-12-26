@@ -4,8 +4,8 @@ A small, working EDI hub. It receives UN/EDIFACT D.96A orders, despatch advices 
 from trading partners over SFTP, validates them, converts them to JSON for an ERP, sends
 acknowledgements back, and recovers from failures.
 
-**Status: in development.** The EDIFACT library and its command-line tool are done: they read,
-validate, explain and answer ORDERS, DESADV and INVOIC. The services around them come next.
+**Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
+dashboard to follow it. Monitoring, load tests and failure tests come next.
 [PLAN.md](PLAN.md) has the full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.
@@ -99,8 +99,9 @@ make down     # stops everything and deletes its data
 
 | What | Where | Login |
 | --- | --- | --- |
-| API (try it at `/docs`) | <http://localhost:8080> | `X-API-Key`, or `admin`; both in `.env` |
-| Mock ERP (failure switches at `/docs`) | <http://localhost:8090> | none |
+| **Dashboard** | <http://localhost:8080> | `admin`, `DASHBOARD_PASSWORD` in `.env` |
+| API | <http://localhost:8080/docs> | header `X-API-Key`, `API_KEY` in `.env` |
+| Mock ERP, with failure switches | <http://localhost:8090/docs> | none |
 | Grafana (dashboards) | <http://localhost:3001> | `admin`, password in `.env` |
 | RabbitMQ (queues) | <http://localhost:15672> | `hub`, password in `.env` |
 | Mailpit (test inbox) | <http://localhost:8025> | none |
@@ -112,6 +113,30 @@ installation would use the company's own login and separate rights per person.
 
 Everything listens on this computer only. If a port is taken, change it in `.env`.
 
+## Send a file and follow it
+
+```
+make send FILE=tests/samples/valid/messages/orders.edi
+make send FILE=tests/samples/invalid/structure/letters-in-number.edi
+```
+
+The first one appears on the dashboard and is delivered. The second is rejected, and its page marks
+the value that isn't a number. `make send` gives each copy a new control reference. Without that, the
+hub would rightly call the second copy a duplicate.
+
+To act as the partner by hand, use [FileZilla](https://filezilla-project.org/):
+
+1. Open *File > Site Manager* and choose *New site*.
+2. Protocol: SFTP. Host: `localhost`. Port: `2222`. Logon type: *Key file*. User: `partner-a`.
+   Key file: `keys/partner-a` in this folder (show all file types to see it).
+3. Connect. FileZilla offers to convert the key into its own format: accept, and save the copy in the
+   `keys` folder, which is never committed.
+4. Drop an `.edi` file into `inbox`. Within two seconds it moves to `inbox/processed`, and the
+   acknowledgement appears in `outbox`.
+
+[How to connect a new partner](docs/partner-onboarding.md) and [how mappings work](docs/mapping.md)
+have pages of their own.
+
 ## Develop
 
 You need Git, [uv](https://docs.astral.sh/uv/) and GNU Make. uv fetches Python 3.12 if it is missing.
@@ -120,7 +145,11 @@ On Windows, install Make with `winget install ezwinports.make`, then open a new 
 ```
 make install      # dependencies and pre-commit hooks
 make lint typecheck test
+make integration e2e          # need the running stack; e2e takes about four minutes
 ```
+
+To work on the dashboard, run `npm install` and `npm run dev` in the `dashboard` folder. It uses the
+API of the running stack.
 
 `make help` lists every target.
 

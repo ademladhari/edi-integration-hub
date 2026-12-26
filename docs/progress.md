@@ -3,7 +3,8 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 15, dashboard.
+**Next:** step 16, metrics and Grafana dashboards. Still open from step 15: Adem's checkpoint, a good
+and a broken file through FileZilla.
 
 ## Phase 1 – EDI core library
 
@@ -24,7 +25,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 12\. Mapping engine
 - [x] 13\. Delivery service and mock ERP
 - [x] 14\. API
-- [ ] 15\. Dashboard
+- [x] 15\. Dashboard
 
 ## Phase 3 – Monitoring and operations
 
@@ -251,3 +252,17 @@ Run on 2026-12-26 in the cloud container.
 | Resend, end to end | `make e2e` | Pass: 20 orders DEAD in an outage, resent, 19 DELIVERED and one refused with 4xx |
 | Reprocess, end to end | `make e2e` | Pass: FAILED, then DELIVERED after the table was corrected |
 | Tests notice bugs | three bugs added one at a time, then removed | All caught |
+
+### Step 15 – Dashboard
+
+Run on 2026-12-26 in the cloud container, with Chromium.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Search, message page, error highlighting, resend | `make e2e` | Pass, 8 tests in a real browser on the running stack |
+| Types, lint and build | `npm run check`, `npm run build` | Pass |
+| All parts of the stack | `make smoke` | Pass, 7 of 7, with stand-ins for PostgreSQL and Grafana as in step 8 |
+| Checkpoint with FileZilla | by hand, on Adem's laptop | Open |
+
+### Phase 2 from a clean checkout
+

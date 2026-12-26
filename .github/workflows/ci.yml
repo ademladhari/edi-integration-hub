@@ -54,6 +54,21 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked pytest tests/integration/database
 
+  dashboard:
+    name: Dashboard build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
