@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 20, synthetic message generator. Step 18 is written, but stays open until its alert pages have
+**Next:** step 21, load test. Step 18 is written, but stays open until its alert pages have
 been followed in the failure tests of step 22. Still open for Adem: a good and a broken file through
 FileZilla (step 15), and reading two runbook pages and resending dead messages (step 18).
 
@@ -37,7 +37,7 @@ FileZilla (step 15), and reading two runbook pages and resending dead messages (
 ## Phase 4 – Outbound messages, load test, failure tests
 
 - [x] 19\. Outbound order responses (ORDRSP)
-- [ ] 20\. Synthetic message generator
+- [x] 20\. Synthetic message generator
 - [ ] 21\. Load test
 - [ ] 22\. Failure tests
 
@@ -390,3 +390,18 @@ proves that a program that isn't ours can read the file.
 
 Found by the end-to-end tests: one test takes a product out of partner A's table for a moment. The answers to
 20 older orders were just being written, so they became FAILED, which is right. The test now waits for them.
+
+### Step 20 – Synthetic message generator
+
+Run on 2026-12-26 on Adem's laptop.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Generated good messages pass validation | `make generator-check` | 26,552 of 26,552. See [the table](results/generator.md) |
+| Errors are caught as the expected one, and no other | the same | 11,301 of 11,301, 27 kinds |
+| On the running stack, 10 partners, 20 messages a second for 45 s, a quarter with errors | `tools/generator/simulate.py --minutes 0.75 --rate 20 --errors 0.25 --duplicates 0.1` | 411 files: 619 good messages are in the ERP once each, 215 are rejected with the expected code, 40 copies are duplicates, 256 order responses are confirmed, 371 files got one CONTRL each |
+| The final count notices 13 kinds of damage | `pytest tests/unit/generator` | Pass |
+| Unit | `make test`, in three parts | Pass, 1,035 tests, 1 skipped |
+
+Found by the check: one good message in 13,324 was rejected, and the hub was right. The generator had rounded a
+part delivery of 0.794 kg up to 1 kg, but only 0.882 kg were ordered.

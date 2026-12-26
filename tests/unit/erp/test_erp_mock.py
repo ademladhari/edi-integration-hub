@@ -167,3 +167,12 @@ async def test_a_random_mix_of_answers(client: httpx.AsyncClient, post: Post) ->
 async def test_no_answers_while_the_erp_is_down(client: httpx.AsyncClient) -> None:
     await switch(client, outage=True)
     assert (await client.get("/order-responses")).status_code == 503
+
+
+async def test_the_numbers_show_what_came_twice(client: httpx.AsyncClient, post: Post) -> None:
+    for key, number in (("k1", "PO-r1-1"), ("k2", "PO-r1-1"), ("k3", "PO-r1-2"), ("k4", "PO-r2-1")):
+        await post(key, ORDER | {"number": number})
+    assert (await client.get("/documents/numbers?part=-r1-")).json() == [
+        {"type": "order", "number": "PO-r1-1", "copies": 2},
+        {"type": "order", "number": "PO-r1-2", "copies": 1},
+    ]

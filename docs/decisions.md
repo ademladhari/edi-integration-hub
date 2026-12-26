@@ -811,3 +811,39 @@ before it.
 - A partner without `ordrsp.yaml` gets no order responses, and nothing is stored for them.
 - ORDCHG, with which a partner would react to our change, isn't supported.
 - The pretend ERP always changes the first line, to 80 percent. A real one decides line by line.
+
+## Step 20 – Synthetic message generator
+
+### An error counts as caught only if it is the only one found
+
+- **What:** each of the 27 faults breaks one rule. The hub must report exactly that code, and all other messages
+  in the file must be accepted.
+- **Why:** "something was wrong" is a weak test. A validator that rejects everything would pass it.
+- **How:** some faults need a second change to stay single. A wrong tax amount also changes the invoice total,
+  so that only the tax is wrong.
+- **Two limits:** a wrong GTIN in a despatch advice is really two errors, as that item was never ordered, so
+  the generator doesn't make it there. And "more despatched than ordered" can only be found after the order was
+  processed, so it is only made in the offline check, where the order of the files is certain.
+
+### The check runs the processor's code, not the whole stack
+
+- **What:** `make generator-check` calls the same functions as the processor, without a database. `make simulate`
+  uses the running stack, with fewer messages.
+- **Why:** 38,000 messages in half a minute, and any surprise can be repeated from its seed.
+
+### Check digits and totals are calculated separately
+
+- **What:** the generator has its own few lines for them and doesn't call the validator's.
+- **Why:** with shared code, a mistake in it would be in both, and nobody would notice.
+
+### The generator keeps a list, and the end result is compared with it
+
+- **What:** for each file, the list says what has to become of it. At the end, the database, the ERP, the order
+  responses and the CONTRL files are compared with the list, one by one.
+- **Why:** equal totals can hide one lost and one doubled message.
+
+### Test partners are made on demand, and aren't committed
+
+- **What:** `make sim-partners COUNT=10` writes their mapping folders, keys and accounts. They copy the mappings
+  of partner A or B, with 60 products each. `COUNT=0` removes them.
+- **No real numbers:** every GLN and GTIN starts with 952, which GS1 keeps for examples.

@@ -152,6 +152,10 @@ as Dead, and you can resend it from the hub's own dashboard.
 Within about a minute, an alert email arrives in the test inbox at <http://localhost:8025>. Like every alert,
 it links to a page of the [runbook](docs/runbook/README.md), which says what to check and what to do.
 
+For more than two partners, `make sim-partners` creates ten invented ones. After `make up`, `make simulate`
+lets them trade with the hub, with errors and duplicates, and then accounts for every single message.
+[The generator's results](docs/results/generator.md) show which errors it makes and that all are caught.
+
 [How to connect a new partner](docs/partner-onboarding.md) and [how mappings work](docs/mapping.md)
 have pages of their own.
 

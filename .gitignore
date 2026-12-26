@@ -21,6 +21,9 @@ ssh_host_*
 /specs/source/*
 !/specs/source/README.md
 
+# Test partners, made by make sim-partners
+/mappings/partners/sim-*/
+
 # Python
 .venv/
 __pycache__/

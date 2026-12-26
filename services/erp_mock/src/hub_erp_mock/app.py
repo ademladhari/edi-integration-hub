@@ -104,6 +104,11 @@ def create_app(store: Store, chance: random.Random | None = None) -> FastAPI:
     def documents(number: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
         return store.find(number, limit)
 
+    @app.get("/documents/numbers")
+    def numbers(part: str) -> list[dict[str, Any]]:
+        """Which numbers hold this text, and how often each is there. More than once is a fault."""
+        return store.numbers(part)
+
     @app.get("/documents/count")
     def count() -> dict[str, int]:
         return {"documents": store.count()}

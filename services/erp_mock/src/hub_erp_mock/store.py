@@ -82,6 +82,15 @@ class Store:
             {**dict(zip(names, row, strict=False)), "document": json.loads(row[5])} for row in rows
         ]
 
+    def numbers(self, part: str) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT type, number, count(*) FROM documents WHERE instr(number, ?) > 0"
+                " GROUP BY type, number ORDER BY number",
+                (part,),
+            ).fetchall()
+        return [{"type": row[0], "number": row[1], "copies": row[2]} for row in rows]
+
     def waiting_answers(self, limit: int) -> list[dict[str, Any]]:
         """Answers that nobody has confirmed to have, oldest first."""
         with self._lock:

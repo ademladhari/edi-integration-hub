@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
+.PHONY: help install format lint typecheck test integration specs schemas generator-check sim-partners simulate keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -21,6 +21,9 @@ help:
 	@echo "demo-traffic  send files for some minutes: make demo-traffic MINUTES=2"
 	@echo "alert-tests  test the alert rules and check the settings of Alertmanager"
 	@echo "alert-drill  cause every alert on the running stack, about 25 minutes"
+	@echo "generator-check  does the validator find every error that the generator makes?"
+	@echo "sim-partners  create test partners, then make up: make sim-partners COUNT=10"
+	@echo "simulate   test partners trade with the hub, then everything is counted: RATE=5 MINUTES=1"
 	@echo "status     show the containers and their health"
 	@echo "logs       show the last log lines: make logs, or make logs SERVICE=intake"
 	@echo "restart    restart one service: make restart SERVICE=intake"
@@ -54,6 +57,19 @@ specs:
 
 schemas:
 	$(RUN) python -m edi_mapping.schemas docs/schemas
+
+TRADES := 12000
+generator-check:
+	$(RUN) python tools/generator/check.py --trades $(TRADES) --report docs/results/generator.md
+
+# COUNT=0 removes them again.
+COUNT := 10
+sim-partners:
+	$(RUN) python tools/generator/accounts.py $(COUNT)
+
+RATE := 5
+simulate:
+	$(RUN) python tools/generator/simulate.py --minutes $(MINUTES) --rate $(RATE)
 
 keys:
 	$(RUN) python tools/stack/keys.py
