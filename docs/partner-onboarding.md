@@ -32,4 +32,6 @@ control reference counts as a duplicate: it is recorded, but not processed again
    name: Example Trading GmbH
    ```
 
+3. Write one mapping file per message type they send, in the same folder: see [mapping.md](mapping.md).
+
 The hub reads these folders all the time, so it notices the new partner without a restart.

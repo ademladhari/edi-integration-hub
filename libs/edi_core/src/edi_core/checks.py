@@ -187,6 +187,15 @@ def check_date(
         )
 
 
+def read_dates(value: str, pattern: str) -> list[datetime]:
+    """One date, or the two ends of a period. Empty if the value doesn't fit the pattern."""
+    layout = _strptime_layout(pattern)
+    try:
+        return _read_dates(value.strip(), pattern, layout) if layout else []
+    except ValueError:
+        return []
+
+
 def _strptime_layout(pattern: str) -> str | None:
     """Turn CCYYMMDD into %Y%m%d. None for patterns without a year, or with weeks and so on."""
     directives = (("CCYY", "%Y"), ("YY", "%y"), ("DD", "%d"), ("HH", "%H"), ("SS", "%S"))

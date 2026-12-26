@@ -16,6 +16,7 @@ dev = [
     # Listing the members here makes a plain `uv run` install all of them.
     "edi-cli",
     "edi-core",
+    "edi-mapping",
     "hub-api",
     "hub-common",
     "hub-delivery",
@@ -24,6 +25,7 @@ dev = [
     "hub-outbound",
     "hub-processor",
     "hypothesis>=6.179",
+    "jsonschema>=4.23",
     "mypy>=2.5",
     "pre-commit>=4.7",
     "pydifact>=0.2.3",
@@ -31,6 +33,7 @@ dev = [
     "pytest-asyncio>=1.2",
     "pytest-cov>=7.1",
     "ruff>=0.17.8",
+    "types-jsonschema>=4.23",
     "types-pyyaml>=6.0",
 ]
 
@@ -43,6 +46,7 @@ members = ["libs/*", "services/*"]
 [tool.uv.sources]
 edi-cli = { workspace = true }
 edi-core = { workspace = true }
+edi-mapping = { workspace = true }
 hub-api = { workspace = true }
 hub-common = { workspace = true }
 hub-delivery = { workspace = true }
@@ -72,6 +76,7 @@ mypy_path = [
     "tools/stack",
     "libs/edi_cli/src",
     "libs/edi_core/src",
+    "libs/edi_mapping/src",
     "libs/hub_common/src",
     "services/api/src",
     "services/delivery/src",

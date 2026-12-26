@@ -1,0 +1,41 @@
+{
+  "document_type": "order",
+  "number": "NH-88120",
+  "issued": "2026-12-25",
+  "requested_delivery": "2027-01-04",
+  "currency": "EUR",
+  "buyer": {
+    "gln": "9521000000018",
+    "name": "Nordhandel AG",
+    "street": "Lindenstraße 5",
+    "city": "Berlin",
+    "postal_code": "10115",
+    "country": "DE"
+  },
+  "supplier": {
+    "gln": "9522000000022",
+    "name": "Müller Molkerei AG",
+    "street": "Am Hof 12",
+    "city": "Bremen",
+    "postal_code": "28195",
+    "country": "DE"
+  },
+  "lines": [
+    {
+      "number": "1",
+      "sku": "MILK-1L",
+      "gtin": "9522000010014",
+      "quantity": "500",
+      "unit": "piece",
+      "unit_price": "0.89"
+    },
+    {
+      "number": "2",
+      "sku": "BUTTER-250G",
+      "gtin": "9522000010021",
+      "quantity": "120",
+      "unit": "piece",
+      "unit_price": "2.15"
+    }
+  ]
+}

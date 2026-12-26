@@ -449,3 +449,31 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 
 - **What:** intake ignores files over 20 MB and logs an error.
 - **Why:** reading them could use up its memory. The onboarding guide tells partners the limit.
+
+## Step 12 – Mapping engine
+
+### Built before step 11
+
+- **Why:** the processor calls the mapping engine. The other order would have needed a dummy first.
+
+### A library of its own, `edi_mapping`
+
+- **Why:** `edi_core` knows only EDIFACT and no company's JSON. The mapping engine needs both, but no
+  database, so it is tested without the stack.
+
+### Selectors are short text, not nested YAML
+
+- **What:** `DTM[137] 1.2` instead of `{segment: DTM, qualifier: 137, element: 1, component: 2}`.
+- **Why:** it is how EDI people talk about a field, and it fits in one line of an error message.
+- **Rejected:** letting a selector search the whole message. A missing delivery date in the header would
+  silently have been filled with one from an order line.
+
+### Amounts are text in the JSON
+
+- **What:** `"0.89"`, not `0.89`.
+- **Why:** many programs read JSON numbers as floating point, where 0.1 + 0.2 isn't 0.3.
+
+### Units are names we chose
+
+- **What:** `units.csv` turns the partner's `PCE` into `piece`. An unknown unit is an error.
+- **Why:** D.96A has no code list for units of measure, so there is no UN file to take names from.

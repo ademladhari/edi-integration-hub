@@ -1,0 +1,25 @@
+# Partner B: ORDERS to our order. They differ from partner A in four ways, marked below.
+fields:
+  number: BGM 2
+  issued: {select: "DTM[137] 1.2", as: date}
+  requested_delivery: {select: "DTM[64] 1.2", as: date} # "earliest", they never send DTM 2
+  currency: {select: "CUX[2] 1.2", default: EUR} # left out, because it is always euros
+  buyer:
+    group: NAD[BY]
+    fields: &party
+      gln: NAD 2
+      name: NAD 4
+      street: NAD 5
+      city: NAD 6
+      postal_code: NAD 8
+      country: NAD 9
+  supplier: {group: "NAD[SU]", fields: *party}
+  lines:
+    each: LIN
+    fields:
+      number: LIN 1
+      sku: {select: "LIN[3.2=IN] 3.1", lookup: products.csv} # their own item numbers
+      gtin: PIA[2.2=EN] 2.1
+      quantity: {select: "QTY[21] 1.2", as: decimal}
+      unit: {default: piece} # they only order pieces, and don't say so
+      unit_price: {select: "PRI[AAA] 1.2", as: decimal}

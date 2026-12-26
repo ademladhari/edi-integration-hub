@@ -1,0 +1,47 @@
+{
+  "document_type": "despatch_advice",
+  "number": "DA-2027-0042",
+  "issued": "2027-01-03",
+  "despatched": "2027-01-03",
+  "order_number": "PO-2026-1001",
+  "buyer": {
+    "gln": "9521000000018",
+    "name": "Testmarkt GmbH",
+    "street": "Lindenstraße 5",
+    "city": "Berlin",
+    "postal_code": "10115",
+    "country": "DE"
+  },
+  "supplier": {
+    "gln": "9522000000022",
+    "name": "Müller Molkerei AG",
+    "street": "Am Hof 12",
+    "city": "Bremen",
+    "postal_code": "28195",
+    "country": "DE"
+  },
+  "ship_to": {
+    "gln": "9521000001039",
+    "name": "Testmarkt Lager Nord",
+    "street": "Hafenweg 3",
+    "city": "Hamburg",
+    "postal_code": "20457",
+    "country": "DE"
+  },
+  "lines": [
+    {
+      "number": "1",
+      "sku": "MILK-1L",
+      "gtin": "9522000010014",
+      "quantity": "500",
+      "unit": "piece"
+    },
+    {
+      "number": "2",
+      "sku": "BUTTER-250G",
+      "gtin": "9522000010021",
+      "quantity": "120",
+      "unit": "piece"
+    }
+  ]
+}

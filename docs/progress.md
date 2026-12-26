@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 12, mapping engine, then step 11 (see docs/decisions.md).
+**Next:** step 11, processor service.
 
 ## Phase 1 – EDI core library
 
@@ -21,7 +21,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 9\. Database and message lifecycle
 - [x] 10\. Intake service (SFTP)
 - [ ] 11\. Processor service
-- [ ] 12\. Mapping engine
+- [x] 12\. Mapping engine
 - [ ] 13\. Delivery service and mock ERP
 - [ ] 14\. API
 - [ ] 15\. Dashboard
@@ -200,3 +200,15 @@ Run on 2026-12-26 in the cloud container (RabbitMQ 4.4.2, PostgreSQL 16).
 | A crash before or after each single step | `make integration` | Pass, 12 cases: nothing lost, nothing doubled |
 | Tests notice bugs | six bugs added one at a time, then removed | All caught, two only after adding a test for each |
 | How RabbitMQ really treats failed messages | `make integration` | Pass: growing waits, then `edi.dead`; no limit for trouble on our side; 21 crashes, then `edi.poison` |
+
+### Step 12 – Mapping engine
+
+Built before step 11, which uses it. Run on 2026-12-26 in the cloud container.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Each sample becomes its expected JSON | `make test` | Pass, 7 files: 3 for partner A, 3 for B, 1 for C |
+| Partners A and B map the same type differently | `make test` | Pass, each one's mapping refuses the other's order |
+| Partner C needs only a folder | `make test` | Pass. With a real SFTP account: see step 11 |
+| Errors name partner, type, field and selector | `make test` | Pass, 10 kinds of broken message and 16 kinds of broken mapping file |
+| Tests notice bugs | eight bugs added one at a time, then removed | All caught |

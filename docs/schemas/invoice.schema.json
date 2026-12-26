@@ -1,0 +1,312 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Party": {
+      "additionalProperties": false,
+      "properties": {
+        "gln": {
+          "minLength": 1,
+          "title": "Gln",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "street": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Street"
+        },
+        "city": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "City"
+        },
+        "postal_code": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Postal Code"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        }
+      },
+      "required": [
+        "gln"
+      ],
+      "title": "Party",
+      "type": "object"
+    },
+    "PricedLine": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "minLength": 1,
+          "title": "Number",
+          "type": "string"
+        },
+        "sku": {
+          "description": "Our own item number",
+          "minLength": 1,
+          "title": "Sku",
+          "type": "string"
+        },
+        "gtin": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gtin"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "unit_price": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Price"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Amount"
+        }
+      },
+      "required": [
+        "number",
+        "sku",
+        "quantity",
+        "unit"
+      ],
+      "title": "PricedLine",
+      "type": "object"
+    },
+    "Tax": {
+      "additionalProperties": false,
+      "properties": {
+        "rate": {
+          "description": "Percent",
+          "title": "Rate",
+          "type": "string"
+        },
+        "taxable": {
+          "title": "Taxable",
+          "type": "string"
+        },
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rate",
+        "taxable",
+        "amount"
+      ],
+      "title": "Tax",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "document_type": {
+      "const": "invoice",
+      "default": "invoice",
+      "title": "Document Type",
+      "type": "string"
+    },
+    "number": {
+      "minLength": 1,
+      "title": "Number",
+      "type": "string"
+    },
+    "issued": {
+      "format": "date",
+      "title": "Issued",
+      "type": "string"
+    },
+    "delivered": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Delivered"
+    },
+    "order_number": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Order Number"
+    },
+    "despatch_advice": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Despatch Advice"
+    },
+    "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+    },
+    "buyer": {
+      "$ref": "#/$defs/Party"
+    },
+    "supplier": {
+      "$ref": "#/$defs/Party"
+    },
+    "supplier_vat_number": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Supplier Vat Number"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/PricedLine"
+      },
+      "minItems": 1,
+      "title": "Lines",
+      "type": "array"
+    },
+    "net_total": {
+      "title": "Net Total",
+      "type": "string"
+    },
+    "taxes": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Tax"
+      },
+      "title": "Taxes",
+      "type": "array"
+    },
+    "total": {
+      "description": "What the buyer has to pay",
+      "title": "Total",
+      "type": "string"
+    }
+  },
+  "required": [
+    "number",
+    "issued",
+    "currency",
+    "buyer",
+    "supplier",
+    "lines",
+    "net_total",
+    "total"
+  ],
+  "title": "Invoice",
+  "type": "object"
+}

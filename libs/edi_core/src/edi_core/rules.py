@@ -136,7 +136,7 @@ def check_business_rules(
     context = Context(today, directory.codes["2379"], ordered or {})
     issues = list(_check_envelope(interchange, settings, context))
     for message in interchange.messages:
-        if tree := _tree(message, directory):
+        if tree := arrange(message, directory):
             for name, rule in RULES.items():
                 setting = settings[name]
                 if setting.severity is not None:
@@ -152,11 +152,12 @@ def read_ordered_quantities(
     return dict(
         checks.ordered_quantities(tree)
         for message in interchange.messages
-        if message.header.value(2) == "ORDERS" and (tree := _tree(message, directory))
+        if message.header.value(2) == "ORDERS" and (tree := arrange(message, directory))
     )
 
 
-def _tree(message: Message, directory: Directory) -> Group | None:
+def arrange(message: Message, directory: Directory) -> Group | None:
+    """The message sorted into its segment groups. None if its type isn't in the directory."""
     spec = directory.messages.get(message.header.value(2))
     return group_segments(message, spec.structure) if spec else None
 

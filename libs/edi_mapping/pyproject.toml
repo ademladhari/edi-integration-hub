@@ -1,0 +1,14 @@
+[project]
+name = "edi-mapping"
+version = "0.1.0"
+description = "Turns EDIFACT messages into canonical JSON, driven by one YAML file per partner and type"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["edi-core", "pydantic>=2.11", "pyyaml>=6.0"]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "edi_mapping"

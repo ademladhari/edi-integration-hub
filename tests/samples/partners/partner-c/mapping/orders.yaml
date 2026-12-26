@@ -1,0 +1,29 @@
+# Partner C: ORDERS to our order. They send our own item numbers, so no product table is needed.
+fields:
+  number: BGM 2
+  issued: {select: "DTM[137] 1.2", as: date}
+  requested_delivery: {select: "DTM[2] 1.2", as: date}
+  currency: CUX[2] 1.2
+  buyer:
+    group: NAD[BY]
+    fields: &party
+      gln: NAD 2
+      name: NAD 4
+      street: NAD 5
+      city: NAD 6
+      postal_code: NAD 8
+      country: NAD 9
+  supplier: {group: "NAD[SU]", fields: *party}
+  ship_to: {group: "NAD[DP]", fields: *party}
+  lines:
+    each: LIN
+    fields:
+      number: LIN 1
+      sku: PIA[5,2.2=SA] 2.1
+      gtin: PIA[5,3.2=EN] 3.1
+      description: IMD[F] 3.4
+      quantity: {select: "QTY[21] 1.2", as: decimal}
+      unit: {select: "QTY[21] 1.3", lookup: units.csv}
+      unit_price: {select: "PRI[AAA] 1.2", as: decimal}
+      amount: {select: "MOA[203] 1.2", as: decimal}
+  total: {select: "MOA[79] 1.2", as: decimal}

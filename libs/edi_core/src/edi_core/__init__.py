@@ -1,5 +1,7 @@
 """EDIFACT parser, validator, serializer and acknowledgements, with no I/O."""
 
+from edi_core.checks import number as read_number
+from edi_core.checks import read_dates
 from edi_core.contrl import AcknowledgementError, acknowledge
 from edi_core.envelope import check_envelope
 from edi_core.errors import (
@@ -14,12 +16,14 @@ from edi_core.parser import parse, read_header
 from edi_core.rules import (
     DEFAULT_RULES,
     RuleSettings,
+    arrange,
     check_business_rules,
     read_ordered_quantities,
     read_rule_settings,
 )
 from edi_core.serializer import SerializeError, serialize
 from edi_core.specs import Directory, load_directory
+from edi_core.structure import Group
 from edi_core.tree import (
     Element,
     FunctionalGroup,
@@ -38,6 +42,7 @@ __all__ = [
     "Element",
     "ErrorCode",
     "FunctionalGroup",
+    "Group",
     "Interchange",
     "Issue",
     "Message",
@@ -49,11 +54,14 @@ __all__ = [
     "Severity",
     "SyntaxErrorCode",
     "acknowledge",
+    "arrange",
     "check_business_rules",
     "check_envelope",
     "load_directory",
     "parse",
+    "read_dates",
     "read_header",
+    "read_number",
     "read_ordered_quantities",
     "read_rule_settings",
     "serialize",

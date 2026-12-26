@@ -1,0 +1,57 @@
+{
+  "document_type": "invoice",
+  "number": "RE-2027-0815",
+  "issued": "2027-01-05",
+  "delivered": "2027-01-04",
+  "order_number": "NH-88120",
+  "despatch_advice": "DA-2027-0042",
+  "currency": "EUR",
+  "buyer": {
+    "gln": "9521000000018",
+    "name": "Nordhandel AG",
+    "street": "Lindenstraße 5",
+    "city": "Berlin",
+    "postal_code": "10115",
+    "country": "DE"
+  },
+  "supplier": {
+    "gln": "9522000000022",
+    "name": "Müller Molkerei AG",
+    "street": "Am Hof 12",
+    "city": "Bremen",
+    "postal_code": "28195",
+    "country": "DE"
+  },
+  "supplier_vat_number": "DE000000000",
+  "lines": [
+    {
+      "number": "1",
+      "sku": "MILK-1L",
+      "gtin": "9522000010014",
+      "description": "Whole milk 3.5%, 1 l carton",
+      "quantity": "500",
+      "unit": "piece",
+      "unit_price": "0.89",
+      "amount": "445.00"
+    },
+    {
+      "number": "2",
+      "sku": "BUTTER-250G",
+      "gtin": "9522000010021",
+      "description": "Butter, 250 g",
+      "quantity": "120",
+      "unit": "piece",
+      "unit_price": "2.15",
+      "amount": "258.00"
+    }
+  ],
+  "net_total": "703.00",
+  "taxes": [
+    {
+      "rate": "19",
+      "taxable": "703.00",
+      "amount": "133.57"
+    }
+  ],
+  "total": "836.57"
+}
