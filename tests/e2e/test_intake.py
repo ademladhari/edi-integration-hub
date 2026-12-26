@@ -8,11 +8,13 @@ FILES = 300
 
 
 def orders(run: str, count: int) -> dict[str, bytes]:
-    """Orders that differ in their control reference, so none is a duplicate."""
+    """Orders with numbers of their own, `run-0` and so on."""
     sample = (SAMPLES / "valid" / "messages" / "orders.edi").read_bytes()
     assert sample.count(b"ORD0001") == 2
     return {
-        f"{run}-{n}.edi": sample.replace(b"ORD0001", f"{run[1:8]}{n}".encode())
+        f"{run}-{n}.edi": sample.replace(b"ORD0001", f"{run[1:8]}{n}".encode()).replace(
+            b"PO-2026-1001", f"{run}-{n}".encode()
+        )
         for n in range(count)
     }
 

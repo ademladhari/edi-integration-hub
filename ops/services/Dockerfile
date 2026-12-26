@@ -20,7 +20,7 @@ COPY services ./services
 RUN uv sync --locked --no-dev --all-packages --no-editable
 
 FROM python
-RUN useradd --system --uid 10001 --home-dir /nonexistent hub && install -d -o hub -g hub /data /data/archive
+RUN useradd --system --uid 10001 --home-dir /nonexistent hub && install -d -o hub -g hub /data /data/archive /data/erp
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY specs/d96a ./specs/d96a

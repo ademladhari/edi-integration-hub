@@ -1,7 +1,5 @@
 """Starts the processor service: `python -m hub_processor`."""
 
-from uuid import UUID
-
 from aio_pika.abc import AbstractIncomingMessage
 
 from edi_core import load_directory
@@ -36,7 +34,7 @@ async def work(settings: Settings) -> None:
         )
 
         async def handle(message: AbstractIncomingMessage) -> None:
-            await processor.process(UUID(queues.read(message)["interchange_id"]))
+            await processor.process(queues.FileEntry.read(message).interchange_id)
             await message.ack()
 
         await consume(connection, {queues.RECEIVED: handle}, settings.workers)

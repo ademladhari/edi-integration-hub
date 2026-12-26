@@ -64,6 +64,15 @@ def test_passwords_are_generated_once(project: Path) -> None:
     assert keys.create_env(project) == first
 
 
+def test_an_older_env_file_only_gets_what_it_lacks(project: Path) -> None:
+    (project / ".env").write_text("POSTGRES_USER=mine\nPOSTGRES_PASSWORD=mine-too\n", "utf-8")
+    settings = keys.create_env(project)
+    assert set(settings) == set(keys.read_env(ROOT / ".env.example"))
+    assert (settings["POSTGRES_USER"], settings["POSTGRES_PASSWORD"]) == ("mine", "mine-too")
+    assert re.fullmatch(r"[0-9a-f]{32}", settings["GRAFANA_PASSWORD"])
+    assert keys.create_env(project) == settings
+
+
 def test_keys_are_created_once_and_fit_together(tmp_path: Path) -> None:
     keys.create_keys(tmp_path, ["partner-a", "partner-b"])
     before = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}

@@ -3,12 +3,18 @@
 import asyncio
 import time
 from itertools import pairwise
+from uuid import uuid4
 
+from aio_pika import Message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
 from hub_common import queues
 from hub_common.settings import HubSettings
+from hub_common.worker import consume
 from tests.integration.conftest import drain
+
+FILE = queues.FileEntry(uuid4())
+DELIVERY = queues.DeliveryEntry(uuid4(), 3)
 
 
 async def next_message(channel: AbstractChannel, name: str) -> AbstractIncomingMessage:
@@ -22,7 +28,7 @@ async def next_message(channel: AbstractChannel, name: str) -> AbstractIncomingM
 async def test_failed_deliveries_wait_longer_each_time_and_then_end_in_dead(
     channel: AbstractChannel, settings: HubSettings
 ) -> None:
-    await queues.publish(channel, queues.MAPPED, {"message_id": "1"})
+    await queues.publish(channel, queues.MAPPED, DELIVERY)
     times = []
     for failed in range(settings.delivery_limit + 1):
         message = await asyncio.wait_for(next_message(channel, queues.MAPPED), 5)
@@ -30,7 +36,7 @@ async def test_failed_deliveries_wait_longer_each_time_and_then_end_in_dead(
         assert queues.failed_tries(message) == failed
         await message.reject(requeue=True)
     dead = await asyncio.wait_for(next_message(channel, queues.DEAD), 5)
-    assert queues.read(dead) == {"message_id": "1"}
+    assert queues.DeliveryEntry.read(dead) == DELIVERY
     await dead.ack()
     waits = [later - earlier for earlier, later in pairwise(times)]
     for wait, expected in zip(waits, [0.1, 0.2, 0.3, 0.3], strict=True):
@@ -38,7 +44,7 @@ async def test_failed_deliveries_wait_longer_each_time_and_then_end_in_dead(
 
 
 async def test_a_permanent_failure_goes_straight_to_dead(channel: AbstractChannel) -> None:
-    await queues.publish(channel, queues.MAPPED, {"message_id": "2"})
+    await queues.publish(channel, queues.MAPPED, DELIVERY)
     message = await asyncio.wait_for(next_message(channel, queues.MAPPED), 5)
     await message.reject(requeue=False)
     dead = await asyncio.wait_for(next_message(channel, queues.DEAD), 5)
@@ -46,7 +52,7 @@ async def test_a_permanent_failure_goes_straight_to_dead(channel: AbstractChanne
 
 
 async def test_trouble_on_our_side_never_uses_up_the_tries(channel: AbstractChannel) -> None:
-    await queues.publish(channel, queues.RECEIVED, {"interchange_id": "3"})
+    await queues.publish(channel, queues.RECEIVED, FILE)
     start = time.monotonic()
     for _ in range(25):  # more than RabbitMQ's own limit of 20
         message = await asyncio.wait_for(next_message(channel, queues.RECEIVED), 5)
@@ -59,7 +65,7 @@ async def test_trouble_on_our_side_never_uses_up_the_tries(channel: AbstractChan
 async def test_a_message_that_keeps_crashing_its_consumer_is_set_aside(
     channel: AbstractChannel, settings: HubSettings
 ) -> None:
-    await queues.publish(channel, queues.RECEIVED, {"interchange_id": "4"})
+    await queues.publish(channel, queues.RECEIVED, FILE)
     crashes = 0
     while not (aside := await drain(channel, queues.POISON)):
         assert crashes < 30
@@ -69,5 +75,30 @@ async def test_a_message_that_keeps_crashing_its_consumer_is_set_aside(
             crashes += 1
         await connection.close()  # without an answer, like a crash
         await asyncio.sleep(0.12)
-    assert aside == [{"interchange_id": "4"}]
+    assert aside == [FILE.body()]
     assert crashes == 21
+
+
+async def test_an_entry_that_cannot_be_read_is_set_aside(
+    channel: AbstractChannel, settings: HubSettings
+) -> None:
+    """Otherwise it would be tried forever, and hold up the entries behind it."""
+    for body in (b"", b"[]", b'{"interchange_id": "x"}', b'{"other": 1}'):
+        await channel.default_exchange.publish(Message(body), queues.RECEIVED)
+    await queues.publish(channel, queues.RECEIVED, FILE)
+    handled = asyncio.Event()
+
+    async def handle(message: AbstractIncomingMessage) -> None:
+        assert queues.FileEntry.read(message) == FILE
+        await message.ack()
+        handled.set()
+
+    connection = await queues.connect(settings.broker_url)
+    worker = asyncio.create_task(consume(connection, {queues.RECEIVED: handle}, workers=1))
+    await asyncio.wait_for(handled.wait(), 5)
+    worker.cancel()
+    await asyncio.wait([worker])
+    await connection.close()
+    queue = await channel.get_queue(queues.POISON)
+    for _ in range(4):
+        await (await asyncio.wait_for(next_message(channel, queue.name), 5)).ack()

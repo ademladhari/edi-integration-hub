@@ -3,7 +3,7 @@
     edi.received   a file was stored, for the processor
     edi.mapped     a message is ready for the ERP, for the delivery service
     edi.dead       delivery was given up, for the delivery service to record
-    edi.poison     crashed its consumer again and again, for a person to look at
+    edi.poison     crashed its consumer again and again, or can't be read: for a person to look at
 
 All are quorum queues, which survive a crash of the broker. RabbitMQ delays every retry itself.
 Over AMQP 0.9.1 there are two ways to hand a message back, and they differ on purpose (measured,
@@ -19,7 +19,9 @@ import asyncio
 import json
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from aio_pika import DeliveryMode, Message, connect_robust
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractRobustConnection
@@ -77,20 +79,59 @@ async def _declare(channel: AbstractChannel, name: str, arguments: Mapping[str, 
     )
 
 
-async def publish(channel: AbstractChannel, queue: str, body: Mapping[str, str]) -> None:
+async def publish(channel: AbstractChannel, queue: str, entry: "FileEntry | DeliveryEntry") -> None:
     """Put a message in a queue. Returns once the broker has confirmed that it is safe."""
     message = Message(
-        json.dumps(body).encode(),
+        json.dumps(entry.body()).encode(),
         content_type="application/json",
         delivery_mode=DeliveryMode.PERSISTENT,
     )
     await channel.default_exchange.publish(message, queue, mandatory=True)
 
 
-def read(message: AbstractIncomingMessage) -> dict[str, str]:
-    """The body that `publish` wrote."""
-    body: dict[str, str] = json.loads(message.body)
-    return body
+class Unreadable(Exception):
+    """An entry that no service could have written. Trying again won't help."""
+
+
+@dataclass(frozen=True, slots=True)
+class FileEntry:
+    """An entry in edi.received: a stored file is ready to be processed."""
+
+    interchange_id: UUID
+
+    def body(self) -> dict[str, str]:
+        return {"interchange_id": str(self.interchange_id)}
+
+    @classmethod
+    def read(cls, message: AbstractIncomingMessage) -> "FileEntry":
+        try:
+            return cls(UUID(json.loads(message.body)["interchange_id"]))
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise Unreadable(repr(error)) from error
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryEntry:
+    """An entry in edi.mapped or edi.dead: a message to deliver.
+
+    The version tells an outdated copy from the current one, because every change of status
+    raises it. An old copy that ends in edi.dead must not mark a message DEAD that was sent
+    again in the meantime.
+    """
+
+    message_id: UUID
+    version: int
+
+    def body(self) -> dict[str, str]:
+        return {"message_id": str(self.message_id), "version": str(self.version)}
+
+    @classmethod
+    def read(cls, message: AbstractIncomingMessage) -> "DeliveryEntry":
+        try:
+            body = json.loads(message.body)
+            return cls(UUID(body["message_id"]), int(body["version"]))
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise Unreadable(repr(error)) from error
 
 
 def failed_tries(message: AbstractIncomingMessage) -> int:

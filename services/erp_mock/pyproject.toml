@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Fake ERP with failure switches"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = []
+dependencies = ["fastapi>=0.120", "uvicorn>=0.38"]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.15"]

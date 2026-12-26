@@ -47,6 +47,26 @@ services:
     <<: *hub
     command: ["python", "-m", "hub_processor"]
 
+  delivery: # hands the JSON to the ERP, and tries again if that fails
+    <<: *hub
+    command: ["python", "-m", "hub_delivery"]
+    environment:
+      <<: *hub-environment
+      HUB_ERP_URL: http://erp-mock:8000
+
+  erp-mock: # a pretend ERP that can be told to fail
+    <<: *hub
+    command: ["uvicorn", "--factory", "hub_erp_mock.app:app", "--host", "0.0.0.0", "--no-access-log"]
+    environment: {ERP_DATA: /data/erp/erp.sqlite}
+    volumes: ["erp-data:/data/erp"]
+    ports: ["127.0.0.1:${ERP_PORT}:8000"]
+    depends_on: {}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   postgres:
     <<: *defaults
     image: postgres:18.7
@@ -167,6 +187,7 @@ services:
 
 volumes:
   archive:
+  erp-data:
   postgres-data:
   rabbitmq-data:
   sftp-data:

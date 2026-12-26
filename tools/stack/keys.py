@@ -20,17 +20,30 @@ def main() -> None:
 
 
 def create_env(root: Path) -> dict[str, str]:
-    """Copy .env.example to .env with fresh passwords, unless .env exists. Return its settings."""
+    """Copy .env.example to .env with fresh passwords. Return its settings.
+
+    An existing .env keeps its values, and only gets the settings that it doesn't have yet.
+    """
     path = root / ".env"
+    example = (root / ".env.example").read_text("utf-8")
     if path.exists():
-        print("kept     .env")
+        existing = read_env(path)
+        missing = {n: v for n, v in read_env(root / ".env.example").items() if n not in existing}
+        if missing:
+            lines = "".join(f"{name}={value}\n" for name, value in missing.items())
+            with path.open("a", encoding="utf-8", newline="\n") as file:
+                file.write("\n# Added by a newer version\n" + _fill_in(lines))
+        print(f"kept     .env{', added ' + ', '.join(missing) if missing else ''}")
     else:
-        example = (root / ".env.example").read_text("utf-8")
-        text = re.sub(re.escape(PLACEHOLDER) + "$", _password, example, flags=re.MULTILINE)
-        path.write_text(text, encoding="utf-8", newline="\n")
+        path.write_text(_fill_in(example), encoding="utf-8", newline="\n")
         path.chmod(0o600)
         print("created  .env")
     return read_env(path)
+
+
+def _fill_in(text: str) -> str:
+    """Replace each placeholder with a password of its own."""
+    return re.sub(re.escape(PLACEHOLDER) + "$", _password, text, flags=re.MULTILINE)
 
 
 def read_env(path: Path) -> dict[str, str]:

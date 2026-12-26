@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 13, delivery service and mock ERP.
+**Next:** step 14, API.
 
 ## Phase 1 – EDI core library
 
@@ -22,7 +22,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 10\. Intake service (SFTP)
 - [x] 11\. Processor service
 - [x] 12\. Mapping engine
-- [ ] 13\. Delivery service and mock ERP
+- [x] 13\. Delivery service and mock ERP
 - [ ] 14\. API
 - [ ] 15\. Dashboard
 
@@ -226,3 +226,16 @@ Run on 2026-12-26 in the cloud container (2 CPU cores).
 | A crash before or after each part of the work | `make integration` | Pass, 10 cases: nothing lost, one answer each |
 | A mapping error, corrected and reprocessed | `make integration` | Pass, the partner is answered once |
 | Tests notice bugs | seven bugs added one at a time, then removed | All caught, one only after a better test |
+
+### Step 13 – Delivery service and mock ERP
+
+Run on 2026-12-26 in the cloud container.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| 200 orders at a failure rate of 30% | `make e2e` | Pass: 200 DELIVERED, one document each in the ERP. 283 tries; in 42 of them the ERP had stored the order, but its answer was lost |
+| An outage longer than the retry window | `make integration` | Pass: DEAD after the delivery limit, DELIVERED after a resend |
+| A refused document (4xx) | `make integration` | Pass: DEAD after exactly one try |
+| Repeated and outdated queue entries | `make integration` | Pass: no duplicate, no wrong DEAD |
+| Trouble with our own database | `make integration` | Pass: uses up none of the tries |
+| Tests notice bugs | seven bugs added one at a time, then removed | Six caught. The seventh did no harm, because the next try corrects it |

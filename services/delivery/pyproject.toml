@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Delivers mapped JSON to the ERP, with retries"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = []
+dependencies = ["httpx>=0.28", "hub-common"]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.15"]

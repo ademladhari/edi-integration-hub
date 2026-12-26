@@ -197,16 +197,14 @@ class Processor:
     async def _queue(self, interchange_id: UUID) -> None:
         """May repeat messages that are already queued. The delivery service recognises them."""
         async with self._sessions() as session:
-            mapped = await session.scalars(
-                select(Message.id)
+            mapped = await session.execute(
+                select(Message.id, Message.version)
                 .where(Message.interchange_id == interchange_id, Message.status == Status.MAPPED)
                 .order_by(Message.position)
             )
+        entries = [queues.DeliveryEntry(message_id, version) for message_id, version in mapped]
         await asyncio.gather(
-            *(
-                queues.publish(self._channel, queues.MAPPED, {"message_id": str(message_id)})
-                for message_id in mapped
-            )
+            *(queues.publish(self._channel, queues.MAPPED, entry) for entry in entries)
         )
 
     # --- 4. Answer --------------------------------------------------------------------------

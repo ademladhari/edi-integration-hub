@@ -80,8 +80,7 @@ class Intake:
         async with self._sessions.begin() as session:
             interchange, message = await self._record(session, partner, file, data, sha256, path)
         if message.status == Status.RECEIVED:
-            body = {"interchange_id": str(interchange.id)}
-            await queues.publish(self._channel, queues.RECEIVED, body)
+            await queues.publish(self._channel, queues.RECEIVED, queues.FileEntry(interchange.id))
 
         name = PurePosixPath(file.name)
         await files.move_to_processed(file, f"{name.stem}.{str(interchange.id)[:8]}{name.suffix}")

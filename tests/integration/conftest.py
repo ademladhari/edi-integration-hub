@@ -146,7 +146,7 @@ async def drain(channel: AbstractChannel, name: str) -> list[dict[str, str]]:
     queue = await channel.get_queue(name)
     found = []
     while message := await queue.get(fail=False):
-        found.append(queues.read(message))
+        found.append(json.loads(message.body))
         await message.ack()
     return found
 

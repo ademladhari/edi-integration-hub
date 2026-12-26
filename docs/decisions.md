@@ -511,3 +511,35 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 - **What:** switched on with a feature flag of Prometheus 3.
 - **Why:** `make up` doesn't restart a container when only a mounted file has changed, so a new service
   stayed invisible.
+
+## Step 13 – Delivery service and mock ERP
+
+### The retry setting
+
+- **What:** `reject(requeue=True)` with `x-delayed-retry-type: failed`, a wait from 1 to 10 seconds, and a
+  delivery limit of 10. That is 11 tries in about a minute. The measurements are under step 10.
+- **Changing it:** RabbitMQ refuses to declare an existing queue with other settings. Run `make down`
+  first, or delete the empty queue.
+- **For real use,** a minute is short: hours would be better. For a demonstration it is right.
+
+### Which answers are final
+
+- **Final:** every 4xx except 408, 425 and 429. These three mean "not now", not "no".
+- **Repeated:** no answer at all, 5xx, and those three.
+
+### DEAD is written in one place
+
+- **What:** the delivery service also reads `edi.dead` and marks each message there as DEAD.
+- **Why:** a message can end up there without the service noticing, for example if it crashes on every
+  try. With one place, the queue and the database can't disagree.
+
+### The pretend ERP loses answers on purpose
+
+- **What:** half of its random failures happen after it stored the document.
+- **Why:** this is the case that creates duplicates in real life. If it only failed before storing, the
+  tests would pass without any idempotency key.
+
+### Unreadable queue entries go to `edi.poison`
+
+- **Why:** trying them again changes nothing, and they would hold up the entries behind them. This
+  happened here, when the format of the entries changed.

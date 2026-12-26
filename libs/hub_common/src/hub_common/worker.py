@@ -12,6 +12,8 @@ from aio_pika.abc import AbstractConnection, AbstractIncomingMessage
 from aio_pika.exceptions import AMQPError, ChannelInvalidStateError
 from prometheus_client import Gauge, start_http_server
 
+from hub_common.queues import Unreadable
+
 ALIVE = Gauge(
     "hub_worker_alive_timestamp_seconds", "When the service last did its work without trouble"
 )
@@ -51,20 +53,28 @@ async def _until_stopped(work: Callable[[], Coroutine[Any, Any, None]]) -> None:
 
 
 async def consume(
-    connection: AbstractConnection, handlers: Mapping[str, Handler], workers: int
+    connection: AbstractConnection,
+    handlers: Mapping[str, Handler],
+    workers: int,
+    pause: float = 0,
 ) -> None:
     """Handle messages from some queues, up to `workers` at a time from each. Runs forever.
 
     If a handler fails, the trouble is on our side: the message goes back and is tried again at
-    a steady pace. Results that are an answer, such as a refused order, are not failures.
+    a steady pace. `pause` adds a wait here, for queues without one of their own. Results that
+    are an answer, such as a refused order, are not failures.
     """
 
     def guarded(handle: Handler) -> Handler:
         async def run(message: AbstractIncomingMessage) -> None:
             try:
                 await handle(message)
+            except Unreadable as error:
+                log.error("unreadable, set aside: %s (%s)", message.body[:100], error)
+                await message.reject(requeue=False)
             except Exception:
                 log.exception("message %s failed, it will be tried again", message.body[:100])
+                await asyncio.sleep(pause)
                 # If the connection is gone, RabbitMQ hands the message out again by itself.
                 with suppress(AMQPError, ChannelInvalidStateError):
                     await message.nack(requeue=True)
