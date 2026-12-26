@@ -15,7 +15,9 @@ const EXITS: Partial<Record<Status, { after: Status; returns: boolean }>> = {
 /** The way of a message through the hub, and where it is now. */
 export function Track({ status, events }: { status: Status; events: HistoryEvent[] }) {
   const exit = EXITS[status];
-  const last = ROUTE.indexOf(exit ? exit.after : status);
+  // A message can fail at two places, so ask its history where it left the route.
+  const left = events.findLast((event) => event.to_status === status)?.from_status;
+  const last = ROUTE.indexOf(exit ? (left ?? exit.after) : status);
   const stops = ROUTE.slice(0, last + 1);
   if (exit) stops.push(status);
   const ahead = exit && !exit.returns ? [] : ROUTE.slice(last + 1);

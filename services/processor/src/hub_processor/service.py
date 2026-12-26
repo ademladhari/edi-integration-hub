@@ -2,7 +2,8 @@
 
 The work on one file has four parts, and each looks at the database to see if it is still to do:
 
-    1. check      RECEIVED -> VALIDATED or REJECTED, and write the CONTRL answer to the database
+    1. check      RECEIVED -> VALIDATED or REJECTED, and write the CONTRL answer to the database.
+                  If our own rules for the partner can't be read: RECEIVED -> FAILED, no answer yet
     2. map        VALIDATED -> MAPPED or FAILED
     3. queue      tell the delivery service about every MAPPED message
     4. answer     put the CONTRL file in the partner's outbox
@@ -82,44 +83,76 @@ class Processor:
             data = self._archive.read(interchange.archive_path)
             # Parsing uses the processor, not the network, so it runs beside the event loop.
             file = await asyncio.to_thread(analysis.read_file, data, self._directory)
-            ordered = await open_quantities(
-                session,
-                self._archive,
-                self._directory,
-                partner,
-                analysis.despatched_orders(file, self._directory),
-                interchange.id,
-            )
-            now = datetime.now()
-            findings, issues = await asyncio.to_thread(
-                analysis.judge, file, self._directory, self._rules(partner), now, ordered
-            )
-            for position, finding in enumerate(findings, 1):
-                if position > 1:
-                    message = Message(
-                        id=uuid4(), interchange_id=interchange.id, position=position,
-                        partner_id=partner,
-                    )  # fmt: skip
-                    record_received(session, message, SERVICE)
-                    messages.append(message)
-                message = messages[position - 1]
-                message.message_type = storable(finding.message_type)
-                message.reference = storable(finding.reference)
-                message.document_number = storable(finding.document_number)
-                message.order_number = storable(finding.order_number)
-                message.issues = [analysis.issue_as_json(issue) for issue in finding.issues]
-            await session.flush()  # the messages must exist before their history
-            await _describe_copies(session, messages[0])
-            for message, finding in zip(messages, findings, strict=True):
-                status = Status.VALIDATED if finding.accepted else Status.REJECTED
-                detail = {"errors": len(finding.issues)} if not finding.accepted else None
-                change_status(session, message, status, SERVICE, detail)
-            await self._write_answer(session, interchange, file, issues, now)
+            try:
+                rules = self._rules(partner)
+            except ValueError as error:
+                self._give_up_checking(session, messages[0], file, f"{partner} rules.yaml: {error}")
+            else:
+                await self._judge(session, interchange, messages, file, rules)
         for message in messages:
-            if message.status == Status.REJECTED:
+            if message.status in (Status.REJECTED, Status.FAILED):
                 MESSAGES.labels(partner, message.message_type, message.status).inc()
 
+    def _give_up_checking(
+        self, session: AsyncSession, message: Message, file: analysis.ReadFile, problem: str
+    ) -> None:
+        """Without the partner's rules we can neither accept nor reject. So an operator has to
+        correct them first, and the partner gets no answer until then."""
+        log.error("%s: not checked: %s", message.id, problem)
+        if first := analysis.first_message(file, self._directory):
+            # Not the order number: nobody may rely on an order that wasn't checked.
+            message.message_type = storable(first.message_type)
+            message.reference = storable(first.reference)
+            message.document_number = storable(first.document_number)
+        change_status(session, message, Status.FAILED, SERVICE, {"error": storable(problem)})
+
+    async def _judge(
+        self,
+        session: AsyncSession,
+        interchange: Interchange,
+        messages: list[Message],
+        file: analysis.ReadFile,
+        rules: RuleSettings,
+    ) -> None:
+        """Decide about every message of a file. Adds those after the first to `messages`."""
+        partner = interchange.partner_id
+        ordered = await open_quantities(
+            session,
+            self._archive,
+            self._directory,
+            partner,
+            analysis.despatched_orders(file, self._directory),
+            interchange.id,
+        )
+        now = datetime.now()
+        findings, issues = await asyncio.to_thread(
+            analysis.judge, file, self._directory, rules, now, ordered
+        )
+        for position, finding in enumerate(findings, 1):
+            if position > 1:
+                message = Message(
+                    id=uuid4(), interchange_id=interchange.id, position=position,
+                    partner_id=partner,
+                )  # fmt: skip
+                record_received(session, message, SERVICE)
+                messages.append(message)
+            message = messages[position - 1]
+            message.message_type = storable(finding.message_type)
+            message.reference = storable(finding.reference)
+            message.document_number = storable(finding.document_number)
+            message.order_number = storable(finding.order_number)
+            message.despatched_orders = [storable(one) for one in finding.despatched_orders]
+            message.issues = [analysis.issue_as_json(issue) for issue in finding.issues]
+        await session.flush()  # the messages must exist before their history
+        await _describe_copies(session, messages[0])
+        for message, finding in zip(messages, findings, strict=True):
+            status = Status.VALIDATED if finding.accepted else Status.REJECTED
+            detail = {"errors": len(finding.issues)} if not finding.accepted else None
+            change_status(session, message, status, SERVICE, detail)
+        await self._write_answer(session, interchange, file, issues, now)
+
     def _rules(self, partner: str) -> RuleSettings:
+        """Read again for every file. Raises ValueError if somebody made a mistake in them."""
         path = self._mappings / "partners" / partner / "rules.yaml"
         return read_rule_settings(path.read_text("utf-8")) if path.exists() else DEFAULT_RULES
 

@@ -4,6 +4,7 @@ RECEIVED -> DUPLICATE                the same file came again
 RECEIVED -> REJECTED                 errors, answered with a negative CONTRL
 RECEIVED -> VALIDATED -> MAPPED -> DELIVERED
 VALIDATED -> FAILED -> VALIDATED     a mapping error, reprocessed after the fix
+RECEIVED -> FAILED -> RECEIVED       our rules for the partner are broken, so nothing was checked
 MAPPED -> DEAD -> MAPPED             delivery given up, then resent by an operator
 """
 
@@ -30,9 +31,12 @@ class Status(StrEnum):
 
 TRANSITIONS: Mapping[Status, frozenset[Status]] = MappingProxyType(
     {
-        Status.RECEIVED: frozenset({Status.DUPLICATE, Status.REJECTED, Status.VALIDATED}),
+        Status.RECEIVED: frozenset(
+            {Status.DUPLICATE, Status.REJECTED, Status.VALIDATED, Status.FAILED}
+        ),
         Status.VALIDATED: frozenset({Status.FAILED, Status.MAPPED}),
-        Status.FAILED: frozenset({Status.VALIDATED}),
+        # Back to where it failed: a file that was never checked must not skip the check.
+        Status.FAILED: frozenset({Status.VALIDATED, Status.RECEIVED}),
         Status.MAPPED: frozenset({Status.DELIVERED, Status.DEAD}),
         Status.DEAD: frozenset({Status.MAPPED}),
         Status.DUPLICATE: frozenset(),

@@ -1,5 +1,6 @@
 """The trading partners. Each has a folder in mappings/partners with a partner.yaml."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,21 +22,41 @@ class PartnerFolder:
     path: Path
 
 
-def read_partners(mappings: Path) -> list[PartnerFolder]:
-    """Every partner that has a folder, so adding a partner needs no change in the code."""
-    found = []
+def read_partners(mappings: Path) -> tuple[list[PartnerFolder], dict[str, str]]:
+    """Every partner that has a folder, so adding a partner needs no change in the code.
+
+    A mistake in one folder must not stop the others. So the second result holds the folders that
+    can't be used, and what is wrong with each.
+    """
+    found, broken = [], {}
     for file in sorted((mappings / "partners").glob("*/partner.yaml")):
+        try:
+            found.append(_read_partner(file))
+        except (ValueError, OSError) as error:
+            broken[file.parent.name] = f"partner.yaml: {error}"
+    return found, broken
+
+
+def _read_partner(file: Path) -> PartnerFolder:
+    try:
         content = yaml.safe_load(file.read_text("utf-8"))
-        folder = file.parent
-        found.append(
-            PartnerFolder(folder.name, content["name"], content.get("active", True), folder)
-        )
-    return found
+    except (yaml.YAMLError, UnicodeDecodeError) as error:
+        raise ValueError(f"it is not valid YAML: {error}") from error
+    name = content.get("name") if isinstance(content, dict) else None
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("it must hold a name")
+    active = content.get("active", True)
+    if not isinstance(active, bool):
+        raise ValueError(f"active must be true or false, not {active!r}")
+    return PartnerFolder(file.parent.name, name, active, file.parent)
 
 
-async def save_partners(session: AsyncSession, partners: list[PartnerFolder]) -> None:
-    """Copy the partners to the database. Partners without a folder stay, but become inactive."""
-    known = [partner.id for partner in partners]
+async def save_partners(
+    session: AsyncSession, partners: list[PartnerFolder], broken: Collection[str]
+) -> None:
+    """Copy the partners to the database. Partners without a folder stay, but become inactive.
+    Those with a broken one stay as they are, because we can't tell what was meant."""
+    known = [*(partner.id for partner in partners), *broken]
     await session.execute(
         Partner.__table__.update().where(Partner.id.not_in(known)).values(active=False)  # type: ignore[attr-defined]
     )

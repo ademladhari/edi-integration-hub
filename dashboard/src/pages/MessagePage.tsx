@@ -150,11 +150,16 @@ function noDocument(message: MessageDetail) {
     case "DUPLICATE":
       return "The original was processed, this copy wasn't.";
     case "FAILED":
-      return "The mapping couldn't fill every field.";
+      return wasNeverChecked(message)
+        ? "The message wasn't checked yet."
+        : "The mapping couldn't fill every field.";
     default:
       return "The message isn't mapped yet.";
   }
 }
+
+/** It failed right after it came in, because the partner's rules can't be read. */
+const wasNeverChecked = (message: MessageDetail) => message.events.at(-1)?.from_status === "RECEIVED";
 
 /** Why a message stopped, and what can be done about it. */
 function Situation({ message, onChange }: { message: MessageDetail; onChange: () => void }) {
@@ -180,7 +185,9 @@ function Situation({ message, onChange }: { message: MessageDetail; onChange: ()
     return (
       <div className="situation bad">
         <p>
-          Our mapping doesn't fit this message. Correct the mapping file, then reprocess.{" "}
+          {wasNeverChecked(message)
+            ? "Our rules for this partner have a mistake, so the file wasn't checked. Correct rules.yaml, then reprocess."
+            : "Our mapping doesn't fit this message. Correct the mapping file, then reprocess."}{" "}
           {typeof reason === "string" && <code>{reason}</code>}
         </p>
         <ActionButton label="Reprocess" run={() => api.reprocess([message.id])} onDone={onChange} />

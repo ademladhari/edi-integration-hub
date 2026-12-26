@@ -35,3 +35,6 @@ control reference counts as a duplicate: it is recorded, but not processed again
 3. Write one mapping file per message type they send, in the same folder: see [mapping.md](mapping.md).
 
 The hub reads these folders all the time, so it notices the new partner without a restart.
+
+If `partner.yaml` has a mistake, this partner's files stay in the inbox until it is corrected. The log
+of the intake service says what is wrong. Other partners aren't affected.

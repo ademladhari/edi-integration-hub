@@ -9,6 +9,7 @@ and 4.1), read on 2026-12-25. The structure itself is in specs/syntax3/CONTRL.ya
 """
 
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import replace
 from datetime import datetime
 from itertools import groupby
 
@@ -106,6 +107,20 @@ def reasons_to_reject(
             own = [e for e in report.errors if _is_in(e, message)]
             reasons.append(tuple(dict.fromkeys(above + own)))
     return reasons
+
+
+def sound_part(
+    interchange: Interchange, issues: Iterable[Issue], directory: Directory
+) -> Interchange | None:
+    """The file with only those messages that no error rejects. None if there are none.
+
+    Business rules only make sense for a message whose syntax is right. But an error in one
+    message must not keep the others from being checked.
+    """
+    reasons = reasons_to_reject(interchange, issues, directory)
+    pairs = zip(interchange.messages, reasons, strict=True)
+    sound = tuple(message for message, errors in pairs if not errors)
+    return replace(interchange, content=sound) if sound else None
 
 
 def _answer_header(header: Segment, charset: str, reference: str, now: datetime) -> Segment:

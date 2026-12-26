@@ -2,7 +2,7 @@
 
 from edi_core.checks import number as read_number
 from edi_core.checks import read_dates
-from edi_core.contrl import AcknowledgementError, acknowledge, reasons_to_reject
+from edi_core.contrl import AcknowledgementError, acknowledge, reasons_to_reject, sound_part
 from edi_core.describe import DescribedSegment, DescribedValue, describe
 from edi_core.envelope import check_envelope
 from edi_core.errors import (
@@ -73,5 +73,6 @@ __all__ = [
     "read_rule_settings",
     "reasons_to_reject",
     "serialize",
+    "sound_part",
     "validate",
 ]

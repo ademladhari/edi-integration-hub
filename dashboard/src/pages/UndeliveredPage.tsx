@@ -23,7 +23,7 @@ export function UndeliveredPage() {
       <Stuck
         status="FAILED"
         title="Not mapped"
-        help="A field couldn't be filled, for example because an item is missing in products.csv. Correct the mapping, then reprocess."
+        help="Something in our own files for the partner is wrong, for example an item is missing in products.csv. Open a message to see what. Correct it, then reprocess."
         action="Reprocess"
         done="reprocessed"
         run={api.reprocess}

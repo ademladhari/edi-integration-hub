@@ -8,7 +8,7 @@ import httpx
 import pytest
 from playwright.async_api import Page, async_playwright, expect
 
-from tests.e2e.conftest import SAMPLES, Partner, Stack, eventually
+from tests.e2e.conftest import ROOT, SAMPLES, Partner, Stack, eventually
 from tests.e2e.test_delivery import erp
 from tests.e2e.test_intake import orders
 
@@ -130,6 +130,27 @@ async def test_the_failing_value_is_highlighted(
     await expect(broken).to_contain_text("must be a number, not '5OO'")
     await expect(page.locator(".wrong")).to_have_count(1)
     await expect(page.get_by_text("Errors were reported.")).to_be_visible()
+
+
+async def test_broken_rules_are_shown_and_the_file_is_reprocessed(
+    page: Page, stack: Stack, partner_a: Partner, run: str
+) -> None:
+    rules = ROOT / "mappings" / "partners" / "partner-a" / "rules.yaml"
+    good = rules.read_bytes()
+    try:
+        rules.write_bytes(b"rules:\n  line-amuont: off\n")
+        await partner_a.upload_all(orders(run, 1))
+        await eventually(in_status(stack, run, FAILED=1))
+    finally:
+        rules.write_bytes(good)
+    await search(page, run)
+    await page.get_by_role("link", name=f"{run}-0").click()
+    await expect(page.get_by_text("unknown rules: line-amuont")).to_be_visible()
+    await expect(page.get_by_text("Correct rules.yaml, then reprocess.")).to_be_visible()
+    track = page.get_by_role("list", name="Way through the hub")
+    await expect(track).not_to_contain_text(re.compile("Validated.*Failed"))
+    await page.get_by_role("button", name="Reprocess").click()
+    await expect(track.locator("[aria-current=step]")).to_contain_text("Delivered")
 
 
 async def test_a_file_that_cannot_be_read_is_shown_with_the_place(

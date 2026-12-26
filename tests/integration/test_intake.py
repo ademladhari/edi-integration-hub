@@ -150,9 +150,15 @@ async def test_unreadable_files_are_taken_as_well(setup: Setup) -> None:
     setup.upload("empty.edi", b"")
     setup.upload("noise.edi", bytes(range(256)))
     setup.upload("nul.edi", b"UNB+UNOC:3+A+B+261225:1200+R\x00F'")
+    await setup.poll()
+    assert await setup.statuses() == {"RECEIVED": 3}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows can't store such a file name")
+async def test_a_file_name_that_is_not_utf_8_is_taken_as_well(setup: Setup) -> None:
     setup.upload(os.fsdecode(b"odd-\xff.edi"), order(1))
     await setup.poll()
-    assert await setup.statuses() == {"RECEIVED": 4}
+    assert await setup.statuses() == {"RECEIVED": 1}
 
 
 async def test_one_unreachable_partner_does_not_stop_the_others(setup: Setup) -> None:

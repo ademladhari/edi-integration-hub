@@ -29,6 +29,7 @@ EXPECTED: dict[str, Expected] = {
     "letters-in-number": (E.INVALID_TYPE, "37", "QTY", 12, 1, 2),
     "decimal-mark-not-from-una": (E.INVALID_TYPE, "37", "MOA", 13, 1, 2),
     "digits-in-text": (E.INVALID_TYPE, "37", "UNS", 20, 1, 1),
+    "zero-byte": (E.INVALID_CHARACTER, "21", "IMD", 11, 3, 4),
     "unknown-code": (E.UNKNOWN_CODE, "12", "QTY", 12, 1, 1),
     "too-many-components": (E.TOO_MANY_VALUES, "16", "DTM", 5, 1, 4),
     "too-many-elements": (E.TOO_MANY_VALUES, "16", "UNS", 20, 2, None),

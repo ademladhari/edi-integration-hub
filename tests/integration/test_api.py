@@ -313,6 +313,22 @@ async def test_reprocess_after_the_mapping_was_corrected(
     assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "MAPPED"
 
 
+async def test_reprocess_after_the_rules_were_corrected(hub: Hub, channel: AbstractChannel) -> None:
+    """This file was never checked, so it must not skip the check now."""
+    rules = hub.folder / "rules.yaml"
+    good = rules.read_text()
+    rules.write_text("rules: [")
+    message_id = await hub.receive(sample("invalid/business/order-line-total"))
+    assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "FAILED"
+    rules.write_text(good)
+    result = await hub.client.post("/api/messages/reprocess", json={"ids": [message_id]})
+    assert result.json()["done"] == [message_id]
+    assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "RECEIVED"
+    (entry,) = await drain(channel, queues.RECEIVED)
+    await hub.processor.process(UUID(entry["interchange_id"]))
+    assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "REJECTED"
+
+
 async def test_if_the_queue_is_away_nothing_changes(
     hub: Hub, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -274,4 +274,19 @@ Rule 9 of the plan. Run on 2026-12-26 in the cloud container, in a new clone.
 | End to end | `pytest tests/e2e`, which is `make e2e` without its browser download | Pass, 17 tests in 3 min 13 s |
 | Integration | `make integration` | Pass, 157 tests |
 | Unit | `make test` | Pass, 606 tests |
-| With the real images | `make up`, `make smoke`, `make e2e` on Adem's laptop | Open |
+| With the real images | `make up`, `make smoke`, `pytest tests/e2e` on Adem's laptop | Pass, 17 end-to-end tests in 2 min 34 s and 7 of 7 smoke checks |
+
+### Review of steps 1 to 15
+
+Run on 2026-12-26 on Adem's laptop (Windows 11, Docker Desktop, the real images). Five bugs fixed, see
+[decisions.md](decisions.md). Also fixed: a type error and a test that failed only on Windows.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| The new tests notice the bugs | the new unit and processor tests, run before the fixes | 18 failed, as they should |
+| Lint and types | `make lint typecheck`, and `mypy --platform linux` | Pass |
+| Unit | `make test` | Pass, 619 tests, 99% coverage of `edi_core`. 1 skipped: Windows has no such file permissions |
+| Integration | `pytest tests/integration`, in three parts | Pass, 172 tests. 1 skipped: Windows can't store such a file name |
+| The stack with the fixes, and its database migrated | `make up` | Pass, 12 of 12 healthy |
+| End to end | `pytest tests/e2e` | Pass, 19 tests in 2 min 42 s |
+| Dashboard | `npm run check` | Pass |

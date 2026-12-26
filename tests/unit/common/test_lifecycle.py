@@ -16,7 +16,8 @@ from hub_common.lifecycle import (
 )
 from hub_common.models import STATUSES, Message, MessageEvent
 
-# The arrows of the diagram in PLAN.md, typed again by hand.
+# The arrows of the diagram in PLAN.md, typed again by hand. The last two came later: see "A file
+# that we can't check" in docs/decisions.md.
 DRAWN = {
     ("RECEIVED", "DUPLICATE"),
     ("RECEIVED", "REJECTED"),
@@ -27,6 +28,8 @@ DRAWN = {
     ("MAPPED", "DEAD"),
     ("DEAD", "MAPPED"),
     ("MAPPED", "DELIVERED"),
+    ("RECEIVED", "FAILED"),
+    ("FAILED", "RECEIVED"),
 }
 
 

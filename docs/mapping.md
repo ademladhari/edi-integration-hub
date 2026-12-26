@@ -65,3 +65,6 @@ partner-a ORDERS, field lines[2].sku: '9522000010038' is not in products.csv (se
 ```
 
 Correct the file, then reprocess the message.
+
+A mistake in `rules.yaml` also gives FAILED, but earlier: the file isn't checked at all, and the
+partner gets no answer until the rules are corrected and the message is reprocessed.

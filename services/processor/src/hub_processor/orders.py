@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import replace
 from decimal import Decimal
 from uuid import UUID
 
@@ -42,15 +43,16 @@ async def open_quantities(
         .join(Interchange)
         .where(
             Message.partner_id == partner,
-            Message.order_number.in_(numbers),
             Message.status.not_in(NOT_ACCEPTED),
             Message.interchange_id != current,
         )
         .order_by(Message.order_number, Message.created_at.desc())
     )
     # If an order number was used twice, the newest order counts.
-    orders = accepted.where(Message.message_type == "ORDERS").ext(distinct_on(Message.order_number))
-    despatches = accepted.where(Message.message_type == "DESADV")
+    orders = accepted.where(
+        Message.message_type == "ORDERS", Message.order_number.in_(numbers)
+    ).ext(distinct_on(Message.order_number))
+    despatches = accepted.where(Message.despatched_orders.overlap(numbers))
     files: dict[str, File] = {}
 
     def file(path: str) -> File:
@@ -59,8 +61,11 @@ async def open_quantities(
         return files[path]
 
     ordered: dict[str, dict[str, Decimal]] = {}
-    for number, _, path in (await session.execute(orders)).all():
-        ordered[number] = read_ordered_quantities(file(path), directory)[number]
+    for number, position, path in (await session.execute(orders)).all():
+        # This message alone: a rejected one in the same file may have the same number.
+        whole = file(path)
+        order = replace(whole, content=(whole.messages[position - 1],))
+        (ordered[number],) = read_ordered_quantities(order, directory).values()
     despatched: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
     for _, position, path in (await session.execute(despatches)).all():
         message = file(path).messages[position - 1]

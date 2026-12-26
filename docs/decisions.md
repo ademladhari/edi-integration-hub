@@ -599,3 +599,50 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 - Alertmanager put all alerts into one group, so a new one could wait five minutes. They are now grouped
   by name.
 - The smoke test uploaded a file ending in `.edi`, which the intake service rightly took.
+
+## Review of steps 1 to 15
+
+A review before step 16 found five bugs that the tests had missed. Each fix has a test that failed
+before it.
+
+### Business rules are checked message by message
+
+- **What:** `sound_part` leaves out the messages with syntax errors, and the business rules check the
+  rest. The processor and `edi validate` both use it.
+- **Why:** before, one syntax error anywhere switched the business rules off for the whole file. An
+  invoice with a wrong total was accepted if it stood beside a broken order.
+
+### A despatch advice remembers all of its orders
+
+- **What:** a new column, `despatched_orders`, with every order that its lines name (migration 0002).
+  Within one file, each accepted message also uses up what is open.
+- **Why:** before, only the order in the header counted, and two messages in one file were each
+  compared with the full order. Both let a partner despatch more than was ordered.
+- **Limit:** for messages from before the migration, only the order in the header is known.
+
+### A file that we can't check
+
+- **What:** if a partner's `rules.yaml` has a mistake, the file becomes FAILED, and the partner gets
+  no answer yet. Reprocess sends it back to RECEIVED, so it is checked from the start.
+- **Differs from the plan,** which draws neither RECEIVED to FAILED nor the way back.
+- **Why:** before, the file was tried again every second, forever, and no operator could see why.
+- **Rejected:** using the default rules instead. They could reject a correct file, and a negative
+  CONTRL can't be taken back.
+
+### One broken `partner.yaml` stops one partner
+
+- **What:** intake logs the mistake once, leaves that partner's files in the inbox, and carries on with
+  the others. The partner's row in the database stays as it is.
+- **Why:** before, intake crashed at every start, and no partner's files were collected.
+
+### Zero bytes are refused as an invalid character
+
+- **What:** a value with a zero byte is an `INVALID_CHARACTER`, CONTRL code 21, at its exact place.
+- **Why:** PostgreSQL can't store one, so such a file was tried again forever.
+- **Rejected:** refusing it in `parse`. Then one bad value would reject every message in the file.
+
+### Known gaps, not closed yet
+
+- **The same order in a new interchange** reaches the ERP twice. Only identical files count as
+  duplicates, as the plan says.
+- **The sender in UNB** isn't compared with the SFTP account that the file came from.

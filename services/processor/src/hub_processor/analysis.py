@@ -27,9 +27,11 @@ from edi_core import (
     read_header,
     reasons_to_reject,
     serialize,
+    sound_part,
     validate,
 )
 from edi_mapping import Selector
+from hub_common.text import storable
 
 DOCUMENT_NUMBER = Selector.read("BGM 2")
 ORDER_REFERENCE = Selector.read("RFF[ON] 1.2")
@@ -49,6 +51,8 @@ class Finding:
     reference: str = ""
     document_number: str = ""
     order_number: str = ""
+    despatched_orders: tuple[str, ...] = ()
+    """For an accepted despatch advice, every order that it takes goods from."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,17 +63,20 @@ class ReadFile:
     header: Segment | None
     """What is known of UNB, to answer a file that can't be read."""
     syntax_issues: tuple[Issue, ...]
+    sound: Interchange | None = None
+    """The messages with the right syntax. Only their contents can be trusted and checked."""
 
 
 def despatched_orders(file: ReadFile, directory: Directory) -> set[str]:
     """The orders that the despatch advices of this file refer to."""
-    messages = file.interchange.messages if file.interchange else ()
-    return {
-        order
-        for message in messages
-        if message.header.value(2) == "DESADV"
-        for order in read_despatched_quantities(message, directory)
-    }
+    messages = file.sound.messages if file.sound else ()
+    return {order for message in messages for order in _orders_of(message, directory)}
+
+
+def _orders_of(message: Message, directory: Directory) -> tuple[str, ...]:
+    if message.header.value(2) != "DESADV":
+        return ()
+    return tuple(read_despatched_quantities(message, directory))
 
 
 def read_file(data: bytes, directory: Directory) -> ReadFile:
@@ -78,7 +85,16 @@ def read_file(data: bytes, directory: Directory) -> ReadFile:
         interchange = parse(data)
     except EdifactSyntaxError as error:
         return ReadFile(None, read_header(data), (error.issue,))
-    return ReadFile(interchange, interchange.header, validate(interchange, directory))
+    issues = validate(interchange, directory)
+    sound = sound_part(interchange, issues, directory)
+    return ReadFile(interchange, interchange.header, issues, sound)
+
+
+def first_message(file: ReadFile, directory: Directory) -> Finding | None:
+    """What the first message says about itself, before anything is checked."""
+    if file.interchange is None or not file.interchange.messages:
+        return None
+    return _describe(file.interchange.messages[0], False, (), directory)
 
 
 def judge(
@@ -92,9 +108,8 @@ def judge(
     interchange, issues = file.interchange, file.syntax_issues
     if interchange is None:
         return [Finding(None, False, issues)], issues
-    if not any(issue.severity is Severity.ERROR for issue in issues):
-        # Business rules only make sense once the syntax is right.
-        issues += check_business_rules(interchange, directory, settings, now.date(), ordered)
+    if file.sound:
+        issues += check_business_rules(file.sound, directory, settings, now.date(), ordered)
     if not interchange.messages:
         return [Finding(None, False, issues)], issues
     reasons = reasons_to_reject(interchange, issues, directory)
@@ -126,7 +141,8 @@ def _describe(
         if message_type == "ORDERS":
             order = number
     reference = message.header.value(1).strip()
-    return Finding(message, accepted, issues, message_type, reference, number, order)
+    despatched = _orders_of(message, directory) if accepted else ()
+    return Finding(message, accepted, issues, message_type, reference, number, order, despatched)
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,7 +174,7 @@ def issue_as_json(issue: Issue) -> dict[str, Any]:
     """What the dashboard needs to show the error and to find the place in the file."""
     return {
         "code": issue.code,
-        "message": issue.message,
+        "message": storable(issue.message),
         "severity": issue.severity,
         "tag": issue.tag,
         "segment": issue.position.segment,

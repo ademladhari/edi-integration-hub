@@ -23,7 +23,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSON, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSON, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 STATUSES = (
@@ -119,6 +119,7 @@ class Message(Base):
         Index(None, "partner_id", "created_at"),
         Index(None, "partner_id", "order_number"),
         Index(None, "document_number"),
+        Index(None, "despatched_orders", postgresql_using="gin"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -133,6 +134,8 @@ class Message(Base):
     document_number: Mapped[str] = mapped_column(server_default="")
     order_number: Mapped[str] = mapped_column(server_default="")
     """The order that this message is or belongs to."""
+    despatched_orders: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    """Every order that a despatch advice takes goods from. Its lines may name different ones."""
     status: Mapped[str]
     issues: Mapped[list[dict[str, Any]]] = mapped_column(server_default=text("'[]'"))
     document: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))

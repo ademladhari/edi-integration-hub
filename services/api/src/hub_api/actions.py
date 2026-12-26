@@ -9,11 +9,13 @@ from uuid import UUID
 
 from aio_pika.abc import AbstractChannel
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from hub_common import queues
 from hub_common.db import Sessions
 from hub_common.lifecycle import Status, change_status
-from hub_common.models import Interchange, Message
+from hub_common.models import Interchange, Message, MessageEvent
 
 SERVICE = "api"
 MAX_AT_ONCE = 1000
@@ -43,7 +45,8 @@ class Actions:
         return await self._each(ids, Status.DEAD, Status.MAPPED, user)
 
     async def reprocess(self, ids: list[UUID], user: str) -> Outcome:
-        """FAILED -> VALIDATED: map again, with the mapping as it is now."""
+        """FAILED -> VALIDATED: map again, with the mapping as it is now. If the message failed
+        before it was checked: FAILED -> RECEIVED, so that it is checked first."""
         return await self._each(ids, Status.FAILED, Status.VALIDATED, user)
 
     async def _each(self, ids: list[UUID], old: Status, new: Status, user: str) -> Outcome:
@@ -69,6 +72,8 @@ class Actions:
             )
             if message.status != old:
                 return f"it is {message.status}, not {old}"
+            if new is Status.VALIDATED and await _was_never_checked(session, message_id):
+                new = Status.RECEIVED
             change_status(session, message, new, SERVICE, {"by": user})
             await session.flush()
             if new is Status.MAPPED:
@@ -78,3 +83,14 @@ class Actions:
                 file = queues.FileEntry(message.interchange_id)
                 await queues.publish(self._channel, queues.RECEIVED, file)
         return None
+
+
+async def _was_never_checked(session: AsyncSession, message_id: UUID) -> bool:
+    """Whether a FAILED message failed right after it came in."""
+    before = await session.scalar(
+        select(MessageEvent.from_status)
+        .where(MessageEvent.message_id == message_id, MessageEvent.to_status == Status.FAILED)
+        .order_by(MessageEvent.id.desc())
+        .limit(1)
+    )
+    return before == Status.RECEIVED

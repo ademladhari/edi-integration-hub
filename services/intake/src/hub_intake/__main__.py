@@ -1,6 +1,7 @@
 """Starts the intake service: `python -m hub_intake`."""
 
 import asyncio
+import logging
 
 from hub_common import queues
 from hub_common.archive import Archive
@@ -10,6 +11,8 @@ from hub_common.settings import HubSettings, SftpSettings
 from hub_common.sftp import open_account
 from hub_common.worker import report_alive, run_worker
 from hub_intake.service import Intake
+
+log = logging.getLogger(__name__)
 
 
 class Settings(HubSettings):
@@ -31,11 +34,16 @@ async def work(settings: Settings) -> None:
             lambda partner: open_account(sftp, partner),
             settings.max_file_bytes,
         )
+        known_problems: dict[str, str] = {}
         while True:
             # Read the folders every time, so a new partner is picked up without a restart.
-            partners = read_partners(settings.mappings)
+            partners, broken = read_partners(settings.mappings)
+            for name, problem in broken.items():
+                if known_problems.get(name) != problem:  # say it once, not every two seconds
+                    log.error("%s: files stay in the inbox until this is fixed: %s", name, problem)
+            known_problems = broken
             async with sessions.begin() as session:
-                await save_partners(session, partners)
+                await save_partners(session, partners, broken)
             if await intake.poll([partner.id for partner in partners if partner.active]):
                 report_alive()
             await asyncio.sleep(settings.poll_seconds)

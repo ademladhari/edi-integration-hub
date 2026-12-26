@@ -20,7 +20,8 @@ class Position:
 class ErrorCode(StrEnum):
     """Every problem the library reports."""
 
-    # The file can't be read, so there is no tree (raised by parse).
+    # The file can't be read, so there is no tree (raised by parse). A zero byte inside a value is
+    # also an INVALID_CHARACTER, but the file stays readable (listed by validate).
     EMPTY_FILE = "EMPTY_FILE"
     INVALID_UNA = "INVALID_UNA"
     MISSING_UNB = "MISSING_UNB"

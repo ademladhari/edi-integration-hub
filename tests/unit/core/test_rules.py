@@ -295,6 +295,22 @@ def test_an_item_that_was_never_ordered_is_too_much(check: Checker) -> None:
     assert check.sample("desadv", other_item) == [E.DESPATCHED_TOO_MUCH]
 
 
+def test_despatches_in_one_file_share_what_is_open(check: Checker) -> None:
+    """500 are ordered. The first message takes them all, unless it is rejected itself."""
+    data = (VALID / "desadv.edi").read_bytes()
+    start, end = data.index(b"UNH+"), data.index(b"UNZ+")
+    first, tail = data[start:end], data[end:].replace(b"UNZ+1+", b"UNZ+2+")
+    second = first.replace(b"UNH+1+", b"UNH+2+").replace(b"UNT+16+1'", b"UNT+16+2'")
+
+    issues = check.data(data[:start] + first + second + tail)
+    assert [i.code for i in issues] == [E.DESPATCHED_TOO_MUCH] * 2
+    assert {i.position.segment for i in issues} == {29, 31}, "both in the second message"
+
+    refused = first.replace(b"20270103:102", b"20270231:102")
+    issues = check.data(data[:start] + refused + second + tail)
+    assert [i.code for i in issues] == [E.INVALID_DATE]
+
+
 def test_order_number_on_the_line_wins(check: Checker) -> None:
     line = "QTY+12:120:PCE'"
     assert check.sample("desadv", (line, "QTY+12:999:PCE'\nRFF+ON:OTHER'")) == []
