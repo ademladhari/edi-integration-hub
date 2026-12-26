@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test specs keys up smoke status logs down e2e
+.PHONY: help install format lint typecheck test integration specs keys up smoke status logs down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -11,6 +11,7 @@ help:
 	@echo "lint       check formatting and lint rules"
 	@echo "typecheck  mypy in strict mode"
 	@echo "test       unit tests, with the 90% coverage gate on edi_core"
+	@echo "integration  tests that need the running stack (make up first)"
 	@echo "specs      rebuild specs/d96a from the UNECE zip in specs/source"
 	@echo "up         start the local stack and wait until all of it is healthy"
 	@echo "smoke      check that every part of the running stack works"
@@ -37,6 +38,9 @@ typecheck:
 
 test:
 	$(RUN) pytest --cov
+
+integration:
+	$(RUN) pytest tests/integration
 
 specs:
 	$(RUN) python tools/specgen/generate.py specs/source/d96a.zip specs/d96a

@@ -28,6 +28,32 @@ jobs:
       - run: make typecheck
       - run: make test
 
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: hub
+          POSTGRES_PASSWORD: only-for-this-ci-run
+          POSTGRES_DB: hub
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hub" --health-interval 5s --health-retries 20
+    env:
+      HUB_TEST_DATABASE_URL: postgresql+asyncpg://hub:only-for-this-ci-run@127.0.0.1:5432/hub
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: uv run --locked pytest tests/integration/database
+
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest

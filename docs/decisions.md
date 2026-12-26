@@ -362,3 +362,40 @@ for the version (D.3) and as a second source for the structure.
 
 - **What:** the plan asks for it to remove everything, and it does. `docker compose stop` keeps
   the data. Keys and `.env` survive both.
+
+## Step 9 – Database and message lifecycle
+
+### Interchanges and messages are two tables
+
+- **What:** hash, control reference and archive path belong to `interchanges` (one row per file).
+  Status, type and document number belong to `messages`. The plan lists them all under messages.
+- **Why:** a file can hold 1,000 messages. One bad order must not decide the status of the others,
+  and the file's facts would otherwise be stored 1,000 times.
+- **Duplicates:** the unique key is on originals only, so copies can still be recorded as such.
+
+### Status changes are guarded twice
+
+- **In code:** `change_status` refuses anything but the drawn arrows, and writes the history.
+- **In the database:** each message has a version number. If two services change it at once, the
+  second commit fails instead of overwriting the first.
+
+### A shared library, `hub_common`
+
+- **What:** tables, lifecycle, settings, queues and SFTP live in `libs/hub_common`.
+- **Why:** the plan wants one lifecycle function for every service, and `edi_core` must stay free of
+  databases.
+
+### SQLAlchemy with asyncpg
+
+- **Why:** Alembic needs SQLAlchemy anyway, and asyncpg also works on Windows without special settings.
+
+### Services migrate the database themselves
+
+- **What:** each service runs `hub-migrate` before it starts, behind a lock.
+- **Why:** there is no separate start-up order to get wrong. All but the first find nothing to do.
+
+### Integration tests
+
+- **What:** `make integration` uses the servers of `make up`, but creates and drops a database of its
+  own. The CI job uses a PostgreSQL service container instead.
+- **pytest-asyncio** is new: the services are asynchronous, and pytest can't await tests by itself.

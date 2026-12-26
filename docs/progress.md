@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** run `make up` and `make smoke` on Adem's laptop to finish step 8, then step 9.
+**Next:** step 10, intake service.
 
 ## Phase 1 – EDI core library
 
@@ -17,8 +17,8 @@ pass. Each check gets its command and a one-line result below.
 
 ## Phase 2 – Pipeline services
 
-- [ ] 8\. Local stack with Docker Compose *(built and tested with stand-in images, waiting for the first run with the real ones)*
-- [ ] 9\. Database and message lifecycle
+- [x] 8\. Local stack with Docker Compose
+- [x] 9\. Database and message lifecycle
 - [ ] 10\. Intake service (SFTP)
 - [ ] 11\. Processor service
 - [ ] 12\. Mapping engine
@@ -172,4 +172,18 @@ Alertmanager and Mailpit, PostgreSQL 16 from Ubuntu, and a dummy instead of Graf
 | Every part works | `make smoke` | Pass with stand-ins, 6 of 6, also after restarting every container |
 | Nothing is left behind | `make down` | Pass: no containers, volumes or networks |
 | SFTP is locked down | tried a shell, a password, another partner's key and a tunnel to the database | All refused |
-| All of it with the real images | `make up` and `make smoke` on Adem's laptop | **Not run yet** |
+| All of it with the real images | `make up` and `make smoke` on Adem's laptop (Windows, Docker Desktop) | Pass: 7 of 7 healthy, about 3.5 minutes with 3 minutes of downloads; 6 of 6 smoke checks, with PostgreSQL 18.7 and RabbitMQ 4.4.2 |
+| CI | [run 51940142782](https://github.com/ademladhari/edi-integration-hub/actions/runs/51940142782) | Pass |
+
+### Step 9 – Database and message lifecycle
+
+Run on 2026-12-26 in the cloud container, against PostgreSQL 16 in Docker (the laptop and CI use 18.7).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every allowed transition, and all forbidden ones | `make test` | Pass: all 64 pairs of statuses, 9 allowed and 55 refused |
+| Migrations up, down and up again | `make integration` | Pass, nothing is left after going down |
+| Tables match the models, sequence included | `make integration` | Pass |
+| Five services migrating at once | `make integration` | Pass, they wait for each other |
+| Two services changing one message | `make integration` | Pass, the second is refused and leaves no trace |
+| CI runs the migrations on a real PostgreSQL | job "Database tests" in `ci.yml` | Added, runs with the next push |

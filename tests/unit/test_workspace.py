@@ -13,6 +13,7 @@ PACKAGES = [
     "edi_cli",
     "edi_core",
     "hub_api",
+    "hub_common",
     "hub_delivery",
     "hub_erp_mock",
     "hub_intake",

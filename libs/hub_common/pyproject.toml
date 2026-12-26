@@ -1,0 +1,17 @@
+[project]
+name = "hub-common"
+version = "0.1.0"
+description = "What every hub service shares: database, message lifecycle, queues, SFTP and settings"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["alembic>=1.16", "asyncpg>=0.30", "pydantic-settings>=2.10", "sqlalchemy[asyncio]>=2.0.40"]
+
+[project.scripts]
+hub-migrate = "hub_common.migrate:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "hub_common"

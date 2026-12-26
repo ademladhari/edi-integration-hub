@@ -10,6 +10,9 @@ ssh_host_*
 .env.*
 !.env.example
 
+# Adem's own study notes
+/notes/
+
 # Runtime data
 /data/
 /archive/

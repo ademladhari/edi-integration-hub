@@ -17,6 +17,7 @@ dev = [
     "edi-cli",
     "edi-core",
     "hub-api",
+    "hub-common",
     "hub-delivery",
     "hub-erp-mock",
     "hub-intake",
@@ -27,6 +28,7 @@ dev = [
     "pre-commit>=4.7",
     "pydifact>=0.2.3",
     "pytest>=9.2",
+    "pytest-asyncio>=1.2",
     "pytest-cov>=7.1",
     "ruff>=0.17.8",
     "types-pyyaml>=6.0",
@@ -42,6 +44,7 @@ members = ["libs/*", "services/*"]
 edi-cli = { workspace = true }
 edi-core = { workspace = true }
 hub-api = { workspace = true }
+hub-common = { workspace = true }
 hub-delivery = { workspace = true }
 hub-erp-mock = { workspace = true }
 hub-intake = { workspace = true }
@@ -64,10 +67,12 @@ strict = true
 python_version = "3.12"
 files = ["libs", "services", "tests", "tools"]
 explicit_package_bases = true
+plugins = ["pydantic.mypy"]
 mypy_path = [
     "tools/stack",
     "libs/edi_cli/src",
     "libs/edi_core/src",
+    "libs/hub_common/src",
     "services/api/src",
     "services/delivery/src",
     "services/erp_mock/src",
@@ -82,6 +87,9 @@ pythonpath = ["tools/stack"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 filterwarnings = ["error"]
 xfail_strict = true
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 
 [tool.coverage.run]
 source = ["edi_core"]
