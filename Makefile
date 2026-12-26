@@ -1,8 +1,9 @@
 # Recipes are single plain commands, so they run under sh and under Windows cmd.
 .DEFAULT_GOAL := help
 RUN := uv run --locked
+COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test specs up down e2e keys
+.PHONY: help install format lint typecheck test specs keys up smoke status logs down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -11,7 +12,12 @@ help:
 	@echo "typecheck  mypy in strict mode"
 	@echo "test       unit tests, with the 90% coverage gate on edi_core"
 	@echo "specs      rebuild specs/d96a from the UNECE zip in specs/source"
-	@echo "up, down, keys  local Docker stack (step 8, not built yet)"
+	@echo "up         start the local stack and wait until all of it is healthy"
+	@echo "smoke      check that every part of the running stack works"
+	@echo "status     show the containers and their health"
+	@echo "logs       show the last log lines of every container"
+	@echo "down       stop the stack and delete its data"
+	@echo "keys       create SSH keys and passwords, if missing (make up does this)"
 	@echo "e2e        end-to-end test (Phase 2, not built yet)"
 
 install:
@@ -35,9 +41,25 @@ test:
 specs:
 	$(RUN) python tools/specgen/generate.py specs/source/d96a.zip specs/d96a
 
-# Not built yet. These fail on purpose, so nobody mistakes them for passing.
-up down keys:
-	@echo "make $@ arrives in step 8 (local Docker stack)" && exit 1
+keys:
+	$(RUN) python tools/stack/keys.py
 
+up: keys
+	$(COMPOSE) up --detach --build --wait --wait-timeout 300
+
+smoke:
+	$(RUN) python tools/stack/smoke.py
+
+status:
+	$(COMPOSE) ps --all
+
+logs:
+	$(COMPOSE) logs --tail 50
+
+# Deletes the containers, the network and all stored data. The keys and .env stay.
+down:
+	$(COMPOSE) down --volumes --remove-orphans
+
+# Not built yet. This fails on purpose, so nobody mistakes it for passing.
 e2e:
-	@echo "make e2e arrives in Phase 2, once the pipeline runs" && exit 1
+	@echo "make e2e arrives later in Phase 2, once the pipeline runs" && exit 1

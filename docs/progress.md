@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** Adem's checkpoint for Phase 1 (try the tool, read `docs/decisions.md`), then step 8.
+**Next:** run `make up` and `make smoke` on Adem's laptop to finish step 8, then step 9.
 
 ## Phase 1 – EDI core library
 
@@ -17,7 +17,7 @@ pass. Each check gets its command and a one-line result below.
 
 ## Phase 2 – Pipeline services
 
-- [ ] 8\. Local stack with Docker Compose
+- [ ] 8\. Local stack with Docker Compose *(built and tested with stand-in images, waiting for the first run with the real ones)*
 - [ ] 9\. Database and message lifecycle
 - [ ] 10\. Intake service (SFTP)
 - [ ] 11\. Processor service
@@ -158,3 +158,18 @@ Run on 2026-12-26 in the same Linux VM, with Python 3.12.16.
 
 **Phase 1 is complete.** Rule 9 (`make up` and `make e2e` after every phase) starts to apply in
 Phase 2, because there is no stack to start yet.
+
+### Step 8 – Local stack with Docker Compose
+
+Run on 2026-12-26 with Docker 29.10 in a cloud container that can't download images. These checks
+used stand-ins with the same names: official release binaries of RabbitMQ 4.4.2, Prometheus,
+Alertmanager and Mailpit, PostgreSQL 16 from Ubuntu, and a dummy instead of Grafana.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Lint, types, unit tests | `make lint typecheck test` | Pass |
+| All containers healthy | `make up` | Pass with stand-ins, 8 s without downloads |
+| Every part works | `make smoke` | Pass with stand-ins, 6 of 6, also after restarting every container |
+| Nothing is left behind | `make down` | Pass: no containers, volumes or networks |
+| SFTP is locked down | tried a shell, a password, another partner's key and a tunnel to the database | All refused |
+| All of it with the real images | `make up` and `make smoke` on Adem's laptop | **Not run yet** |

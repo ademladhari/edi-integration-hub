@@ -1,0 +1,14 @@
+# Alerts go to Mailpit, the test inbox. The rules that raise them come in step 17.
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@edi-hub.test
+  smtp_require_tls: false
+
+route:
+  receiver: operator-email
+
+receivers:
+  - name: operator-email
+    email_configs:
+      - to: operator@edi-hub.test
+        send_resolved: true

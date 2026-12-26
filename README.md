@@ -86,6 +86,27 @@ UNZ+1+ANSWER1'
 `uv run edi --help` lists all commands. `validate` ends with exit code 1 if it finds an error, so
 scripts can use it.
 
+## Start the local stack
+
+You also need [Docker](https://docs.docker.com/get-started/get-docker/), GNU Make and about 3 GB of
+free memory. The first start downloads the images.
+
+```
+make up       # creates keys and passwords, then waits until every container is healthy
+make smoke    # checks that each part really works
+make down     # stops everything and deletes its data
+```
+
+| What | Where | Login |
+| --- | --- | --- |
+| Grafana (dashboards) | <http://localhost:3001> | `admin`, password in `.env` |
+| RabbitMQ (queues) | <http://localhost:15672> | `hub`, password in `.env` |
+| Mailpit (test inbox) | <http://localhost:8025> | none |
+| Prometheus (metrics) | <http://localhost:9090> | none |
+| SFTP | `localhost`, port 2222 | `partner-a`, key file `keys/partner-a` |
+
+Everything listens on this computer only. If a port is taken, change it in `.env`.
+
 ## Develop
 
 You need Git, [uv](https://docs.astral.sh/uv/) and GNU Make. uv fetches Python 3.12 if it is missing.

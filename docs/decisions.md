@@ -327,3 +327,38 @@ for the version (D.3) and as a second source for the structure.
 
 - **What:** a test runs each example and compares it with the text in the README.
 - **Why:** an outdated example is the first thing a visitor would notice.
+
+## Step 8 – Local stack with Docker Compose
+
+### Our own SFTP image instead of atmoz/sftp
+
+- **What:** a 10-line Dockerfile on Debian with OpenSSH and a short start script.
+- **Why:** we need two keys per account (the partner's and the hub's), and a host key that sshd
+  accepts although Windows shares it as readable by everyone.
+- **Locked down:** keys only, no shell, no tunnels, and each partner sees only its own folder.
+
+### The hub uses the partners' accounts
+
+- **What:** the hub logs in to each partner's account with its own key.
+- **Why:** it needs no access to the server's disk, exactly as with a partner's own SFTP server.
+
+### Only public keys reach the SFTP container
+
+- **What:** `keys/sftp-server` holds the server's own key and everyone's public keys. Private keys
+  of partners and the hub stay outside.
+
+### RabbitMQ 4.4, PostgreSQL 18
+
+- **RabbitMQ:** the plan asks for 4.3 or newer because of delayed retries. 4.4 has them as well.
+- **PostgreSQL:** 19 is out, but 18 has had a year of fixes.
+- Every image is pinned to an exact version, so the stack doesn't change by itself.
+
+### Ports
+
+- They are bound to 127.0.0.1, so nobody else on the network can reach them.
+- PostgreSQL uses 5433 and Grafana 3001, because 5432 and 3000 are often taken by other projects.
+
+### `make down` deletes the data
+
+- **What:** the plan asks for it to remove everything, and it does. `docker compose stop` keeps
+  the data. Keys and `.env` survive both.

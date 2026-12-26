@@ -1,0 +1,131 @@
+# The local stack. Start it with `make up`, which also creates .env and the keys.
+# Every port is open to this computer only (127.0.0.1), not to the network.
+name: edi-hub
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+services:
+  postgres:
+    <<: *defaults
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run make keys first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make keys first}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports: ["127.0.0.1:${POSTGRES_PORT}:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    mem_limit: 512m
+    healthcheck:
+      # Over TCP: during first start-up, the server only listens on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    <<: *defaults
+    image: rabbitmq:4.4.2-management
+    hostname: rabbitmq # its data folder is named after the host, so this must not change
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?run make keys first}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run make keys first}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 15s
+      retries: 15
+      start_period: 20s
+
+  sftp:
+    <<: *defaults
+    build: ./sftp
+    image: edi-hub/sftp
+    environment:
+      SFTP_PARTNERS: ${SFTP_PARTNERS}
+    ports: ["127.0.0.1:${SFTP_PORT}:22"]
+    volumes:
+      - sftp-data:/srv/sftp
+      - ../keys/sftp-server:/run/keys:ro # the server's own key and everyone's public keys
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "ssh-keyscan -T 3 127.0.0.1 2>/dev/null | grep -q ed25519"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.17.0
+    ports: ["127.0.0.1:${PROMETHEUS_PORT}:9090"]
+    volumes:
+      - prometheus-data:/prometheus
+      - ./prometheus:/etc/prometheus:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "promtool", "check", "healthy", "--url=http://127.0.0.1:9090"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  alertmanager:
+    <<: *defaults
+    image: prom/alertmanager:v0.35.1
+    ports: ["127.0.0.1:${ALERTMANAGER_PORT}:9093"]
+    volumes:
+      - alertmanager-data:/alertmanager
+      - ./alertmanager:/etc/alertmanager:ro
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "amtool", "--alertmanager.url=http://127.0.0.1:9093", "cluster", "show"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?run make keys first}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:${GRAFANA_PORT}:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mailpit: # catches every email the stack sends, so nothing leaves this computer
+    <<: *defaults
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:${MAILPIT_PORT}:8025"]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  sftp-data:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:
