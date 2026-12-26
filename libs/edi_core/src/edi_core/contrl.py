@@ -85,6 +85,29 @@ def acknowledge(
     return answer
 
 
+def reasons_to_reject(
+    subject: Interchange, issues: Iterable[Issue], directory: Directory
+) -> list[tuple[Issue, ...]]:
+    """The errors that reject each message, in file order. Empty for an accepted message.
+
+    An error of the interchange or of a group rejects every message inside. This is what
+    `acknowledge` tells the partner, so a message's status and the answer can't disagree.
+    """
+    report = _Report(subject, [i for i in issues if i.severity is Severity.ERROR], directory)
+    report.segments()  # finds the errors that can only be reported one level up
+    reasons = []
+    for item in subject.content:
+        group = item if isinstance(item, FunctionalGroup) else None
+        above = list(report.top_level)
+        if group:
+            above += [e for e in report.errors if _is_at(e, group.header, group.trailer)]
+        for message in group.messages if group else (item,):
+            assert isinstance(message, Message)
+            own = [e for e in report.errors if _is_in(e, message)]
+            reasons.append(tuple(dict.fromkeys(above + own)))
+    return reasons
+
+
 def _answer_header(header: Segment, charset: str, reference: str, now: datetime) -> Segment:
     """UNB with sender and recipient swapped. An answer to a test is a test as well."""
     elements: list[str | tuple[str, ...]] = [

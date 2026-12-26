@@ -1,0 +1,50 @@
+"""Starts the processor service: `python -m hub_processor`."""
+
+from uuid import UUID
+
+from aio_pika.abc import AbstractIncomingMessage
+
+from edi_core import load_directory
+from hub_common import queues
+from hub_common.archive import Archive
+from hub_common.db import connect
+from hub_common.settings import HubSettings, SftpSettings
+from hub_common.sftp import open_account
+from hub_common.worker import consume, run_worker
+from hub_processor.service import Processor
+
+
+class Settings(HubSettings):
+    workers: int = 4
+    """Files that are processed at the same time."""
+
+
+async def work(settings: Settings) -> None:
+    sftp = SftpSettings()
+    engine, sessions = connect(settings.database_url)
+    connection = await queues.connect(settings.broker_url)
+    try:
+        channel = await connection.channel(publisher_confirms=True)
+        await queues.declare(channel, settings)
+        processor = Processor(
+            sessions,
+            channel,
+            Archive(settings.archive),
+            lambda partner: open_account(sftp, partner),
+            load_directory(settings.specs),
+            settings.mappings,
+        )
+
+        async def handle(message: AbstractIncomingMessage) -> None:
+            await processor.process(UUID(queues.read(message)["interchange_id"]))
+            await message.ack()
+
+        await consume(connection, {queues.RECEIVED: handle}, settings.workers)
+    finally:
+        await connection.close()
+        await engine.dispose()
+
+
+if __name__ == "__main__":
+    made = Settings()
+    run_worker(lambda: work(made), made.metrics_port)

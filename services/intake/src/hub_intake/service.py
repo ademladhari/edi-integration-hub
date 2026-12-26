@@ -9,8 +9,6 @@ again. The file's name and time then tell apart "the same file, not finished yet
 import asyncio
 import hashlib
 import logging
-from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from uuid import uuid4
@@ -27,14 +25,13 @@ from hub_common.archive import Archive
 from hub_common.db import Sessions
 from hub_common.lifecycle import Status, change_status, record_received
 from hub_common.models import Interchange, Message
-from hub_common.sftp import PartnerFiles, RemoteFile
+from hub_common.sftp import OpenAccount, PartnerFiles, RemoteFile
+from hub_common.text import storable
 
 SERVICE = "intake"
 FILES = Counter("hub_files_received_total", "Files collected from partners", ["partner", "result"])
 
 log = logging.getLogger(__name__)
-
-type OpenAccount = Callable[[str], AbstractAsyncContextManager[PartnerFiles]]
 
 
 class Intake:
@@ -161,8 +158,3 @@ class Intake:
             await session.flush()
             change_status(session, message, Status.DUPLICATE, SERVICE, detail)
         return interchange, message
-
-
-def storable(text: str) -> str:
-    """Text that PostgreSQL accepts: no zero bytes, and no broken characters."""
-    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace").replace("\x00", "")

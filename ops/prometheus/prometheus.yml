@@ -22,7 +22,7 @@ scrape_configs:
       - targets: ["grafana:3000"]
   - job_name: hub
     static_configs:
-      - targets: ["intake:8000"]
+      - targets: ["intake:8000", "processor:8000"]
     relabel_configs: # name each service after its container
       - source_labels: [__address__]
         regex: (.+):\d+

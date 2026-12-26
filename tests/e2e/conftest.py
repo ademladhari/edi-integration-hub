@@ -126,3 +126,9 @@ async def log_in(stack: Stack, name: str) -> AsyncIterator[Partner]:
 async def partner_a(stack: Stack) -> AsyncIterator[Partner]:
     async for partner in log_in(stack, "partner-a"):
         yield partner
+
+
+@pytest.fixture
+async def partner_c(stack: Stack) -> AsyncIterator[Partner]:
+    async for partner in log_in(stack, "partner-c"):
+        yield partner

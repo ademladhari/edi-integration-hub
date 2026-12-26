@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 11, processor service.
+**Next:** step 13, delivery service and mock ERP.
 
 ## Phase 1 – EDI core library
 
@@ -20,7 +20,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 8\. Local stack with Docker Compose
 - [x] 9\. Database and message lifecycle
 - [x] 10\. Intake service (SFTP)
-- [ ] 11\. Processor service
+- [x] 11\. Processor service
 - [x] 12\. Mapping engine
 - [ ] 13\. Delivery service and mock ERP
 - [ ] 14\. API
@@ -212,3 +212,17 @@ Built before step 11, which uses it. Run on 2026-12-26 in the cloud container.
 | Partner C needs only a folder | `make test` | Pass. With a real SFTP account: see step 11 |
 | Errors name partner, type, field and selector | `make test` | Pass, 10 kinds of broken message and 16 kinds of broken mapping file |
 | Tests notice bugs | eight bugs added one at a time, then removed | All caught |
+
+### Step 11 – Processor service
+
+Run on 2026-12-26 in the cloud container (2 CPU cores).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| A valid order reaches MAPPED, with a positive CONTRL in the outbox | `make e2e` | Pass |
+| Every invalid sample is rejected, and the CONTRL names its error | `make e2e`, `make integration` | Pass, 63 files. 4 of them can't be answered: without a readable sender, recipient or reference there is nobody to answer |
+| One file with 1,000 orders | `make e2e` | Pass, 3 to 4 seconds from the first RECEIVED to the last MAPPED |
+| Partner C: one new folder and an account | `make e2e` | Pass, while the services kept running |
+| A crash before or after each part of the work | `make integration` | Pass, 10 cases: nothing lost, one answer each |
+| A mapping error, corrected and reprocessed | `make integration` | Pass, the partner is answered once |
+| Tests notice bugs | seven bugs added one at a time, then removed | All caught, one only after a better test |

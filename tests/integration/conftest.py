@@ -8,7 +8,7 @@ import json
 import os
 import sys
 import urllib.request
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 from uuid import uuid4
 
@@ -196,3 +196,23 @@ async def sftp_server(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterator
     yield SftpServer(root, settings)
     server.close()
     await server.wait_closed()
+
+
+# --- Crashes --------------------------------------------------------------------------------
+
+
+class Crash(BaseException):
+    """Stops the service like a kill would: no ordinary error handling catches it."""
+
+
+def crash_instead(monkeypatch: pytest.MonkeyPatch, target: object, name: str, after: bool) -> None:
+    """Crash once, right before or right after a step."""
+    real: Callable[..., Awaitable[object]] = getattr(target, name)
+
+    async def step(*args: object, **kwargs: object) -> object:
+        monkeypatch.setattr(target, name, real)
+        if after:
+            await real(*args, **kwargs)
+        raise Crash
+
+    monkeypatch.setattr(target, name, step)

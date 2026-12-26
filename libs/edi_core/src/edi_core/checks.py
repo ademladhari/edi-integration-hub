@@ -305,13 +305,9 @@ def check_despatched_quantities(
     message: Group, settings: Settings, context: Context
 ) -> Iterator[Issue]:
     """A despatch must not hold more of an item than was ordered, if the order is known."""
-    header_order = _order_number(message)
     despatched: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
-    for line in lines_of(message):
-        order = _order_number(line) or header_order
-        item = line.trigger.value(3, 1).strip()
-        quantity = _quantity(line, DESPATCHED)
-        if order not in context.ordered or not item or quantity is None:
+    for order, item, quantity in _despatched(message):
+        if order not in context.ordered:
             continue
         open_quantity = context.ordered[order].get(item, Decimal(0))
         despatched[order, item] += quantity[1]
@@ -335,6 +331,25 @@ def ordered_quantities(order: Group) -> tuple[str, dict[str, Decimal]]:
         if item and quantity:
             items[item] += quantity[1]
     return order_number, dict(items)
+
+
+def despatched_quantities(message: Group) -> dict[str, dict[str, Decimal]]:
+    """Order number to item to quantity, from a DESADV message."""
+    found: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    for order, item, quantity in _despatched(message):
+        found[order][item] += quantity[1]
+    return {order: dict(items) for order, items in found.items()}
+
+
+def _despatched(message: Group) -> Iterator[tuple[str, str, tuple[Segment, Decimal]]]:
+    """Order number, item and quantity of each line that has all three."""
+    header_order = _order_number(message)
+    for line in lines_of(message):
+        order = _order_number(line) or header_order
+        item = line.trigger.value(3, 1).strip()
+        quantity = _quantity(line, DESPATCHED)
+        if order and item and quantity:
+            yield order, item, quantity
 
 
 def _order_number(group: Group) -> str:

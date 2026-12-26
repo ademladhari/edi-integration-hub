@@ -43,6 +43,10 @@ services:
     <<: *hub
     command: ["python", "-m", "hub_intake"]
 
+  processor: # checks files, answers the partner, turns messages into JSON
+    <<: *hub
+    command: ["python", "-m", "hub_processor"]
+
   postgres:
     <<: *defaults
     image: postgres:18.7
@@ -101,6 +105,11 @@ services:
   prometheus:
     <<: *defaults
     image: prom/prometheus:v3.17.0
+    command: # the image's own settings, plus: notice changed files without a restart
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --enable-feature=auto-reload-config
+      - --config.auto-reload-interval=10s
     ports: ["127.0.0.1:${PROMETHEUS_PORT}:9090"]
     volumes:
       - prometheus-data:/prometheus

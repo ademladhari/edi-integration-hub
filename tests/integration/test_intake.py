@@ -2,7 +2,6 @@
 
 import hashlib
 import os
-from collections.abc import Awaitable, Callable
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,7 +16,7 @@ from hub_common.models import Interchange, Message, Partner
 from hub_common.settings import HubSettings
 from hub_common.sftp import PartnerFiles, open_account
 from hub_intake.service import Intake
-from tests.integration.conftest import SftpServer, drain
+from tests.integration.conftest import Crash, SftpServer, crash_instead, drain
 
 ORDER = Path(__file__).parents[1] / "samples" / "valid" / "messages" / "orders.edi"
 
@@ -164,23 +163,6 @@ async def test_one_unreachable_partner_does_not_stop_the_others(setup: Setup) ->
 
 
 # --- Crashes --------------------------------------------------------------------------------
-
-
-class Crash(BaseException):
-    """Stops the service like a kill would: no ordinary error handling catches it."""
-
-
-def crash_instead(monkeypatch: pytest.MonkeyPatch, target: object, name: str, after: bool) -> None:
-    """Crash once, right before or right after a step."""
-    real: Callable[..., Awaitable[object]] = getattr(target, name)
-
-    async def step(*args: object, **kwargs: object) -> object:
-        monkeypatch.setattr(target, name, real)
-        if after:
-            await real(*args, **kwargs)
-        raise Crash
-
-    monkeypatch.setattr(target, name, step)
 
 
 @pytest.mark.parametrize("duplicate", [False, True], ids=["original", "duplicate"])

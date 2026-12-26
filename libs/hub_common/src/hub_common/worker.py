@@ -4,9 +4,12 @@ import asyncio
 import logging
 import signal
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
+from contextlib import suppress
 from typing import Any
 
+from aio_pika.abc import AbstractConnection, AbstractIncomingMessage
+from aio_pika.exceptions import AMQPError, ChannelInvalidStateError
 from prometheus_client import Gauge, start_http_server
 
 ALIVE = Gauge(
@@ -14,6 +17,9 @@ ALIVE = Gauge(
 )
 
 log = logging.getLogger(__name__)
+
+type Handler = Callable[[AbstractIncomingMessage], Coroutine[Any, Any, None]]
+"""Does the work for one queue message, and acknowledges it once the result is saved."""
 
 
 def configure_logging() -> None:
@@ -42,3 +48,36 @@ async def _until_stopped(work: Callable[[], Coroutine[Any, Any, None]]) -> None:
         await task
     except asyncio.CancelledError:
         log.info("stopped")
+
+
+async def consume(
+    connection: AbstractConnection, handlers: Mapping[str, Handler], workers: int
+) -> None:
+    """Handle messages from some queues, up to `workers` at a time from each. Runs forever.
+
+    If a handler fails, the trouble is on our side: the message goes back and is tried again at
+    a steady pace. Results that are an answer, such as a refused order, are not failures.
+    """
+
+    def guarded(handle: Handler) -> Handler:
+        async def run(message: AbstractIncomingMessage) -> None:
+            try:
+                await handle(message)
+            except Exception:
+                log.exception("message %s failed, it will be tried again", message.body[:100])
+                # If the connection is gone, RabbitMQ hands the message out again by itself.
+                with suppress(AMQPError, ChannelInvalidStateError):
+                    await message.nack(requeue=True)
+
+        return run
+
+    channel = await connection.channel()
+    # RabbitMQ sends no more than this many unfinished messages, so others get their share.
+    await channel.set_qos(prefetch_count=workers)
+    for name, handle in handlers.items():
+        queue = await channel.get_queue(name, ensure=False)
+        await queue.consume(guarded(handle))
+    while True:
+        if connection.connected.is_set():
+            report_alive()
+        await asyncio.sleep(5)

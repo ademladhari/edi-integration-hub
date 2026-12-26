@@ -1,8 +1,8 @@
 """Access to the partners' SFTP accounts."""
 
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 
 import asyncssh
@@ -55,6 +55,10 @@ class PartnerFiles:
         async with self._client.open(temporary, "wb") as remote:
             await remote.write(data)
         await self._client.posix_rename(temporary, f"{OUTBOX}/{name}")
+
+
+type OpenAccount = Callable[[str], AbstractAsyncContextManager[PartnerFiles]]
+"""Logs in to the account of the partner with that name."""
 
 
 @asynccontextmanager

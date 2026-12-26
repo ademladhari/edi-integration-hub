@@ -2,7 +2,7 @@
 
 from edi_core.checks import number as read_number
 from edi_core.checks import read_dates
-from edi_core.contrl import AcknowledgementError, acknowledge
+from edi_core.contrl import AcknowledgementError, acknowledge, reasons_to_reject
 from edi_core.envelope import check_envelope
 from edi_core.errors import (
     EdifactSyntaxError,
@@ -18,6 +18,7 @@ from edi_core.rules import (
     RuleSettings,
     arrange,
     check_business_rules,
+    read_despatched_quantities,
     read_ordered_quantities,
     read_rule_settings,
 )
@@ -60,10 +61,12 @@ __all__ = [
     "load_directory",
     "parse",
     "read_dates",
+    "read_despatched_quantities",
     "read_header",
     "read_number",
     "read_ordered_quantities",
     "read_rule_settings",
+    "reasons_to_reject",
     "serialize",
     "validate",
 ]

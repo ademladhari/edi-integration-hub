@@ -477,3 +477,37 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 
 - **What:** `units.csv` turns the partner's `PCE` into `piece`. An unknown unit is an error.
 - **Why:** D.96A has no code list for units of measure, so there is no UN file to take names from.
+
+## Step 11 – Processor service
+
+### The processor looks at the database, not at the queue
+
+- **What:** a queue message holds only the file's id. For each part of the work, the processor checks in
+  the database whether it is still to do.
+- **Why:** RabbitMQ may deliver a message twice, and a crash can come at any point. Both are harmless
+  this way.
+
+### The answer to the partner goes out last
+
+- **What:** the CONTRL is written to the database together with the statuses. It is sent after the
+  mapped messages are queued.
+- **Why:** if a partner's SFTP account is unreachable, their orders should still arrive.
+- **Differs from the plan,** which lists the CONTRL first. The partner notices no difference.
+
+### A mapping error is still accepted
+
+- **What:** a message that we can't map gets a positive CONTRL and the status FAILED.
+- **Why:** the partner's file was correct. The gap is in our mapping, and we close it ourselves.
+
+### Despatch advices are compared with what is still open
+
+- **What:** ordered quantity minus earlier accepted despatch advices for the same order. A database lock
+  per order number keeps two files from using up the same quantity.
+- **Limit:** a despatch advice for an order we never received is accepted, because there is nothing to
+  compare it with.
+
+### Prometheus reloads its settings by itself
+
+- **What:** switched on with a feature flag of Prometheus 3.
+- **Why:** `make up` doesn't restart a container when only a mounted file has changed, so a new service
+  stayed invisible.

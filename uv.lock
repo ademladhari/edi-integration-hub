@@ -756,6 +756,18 @@ source = { editable = "services/outbound" }
 name = "hub-processor"
 version = "0.1.0"
 source = { editable = "services/processor" }
+dependencies = [
+    { name = "edi-core" },
+    { name = "edi-mapping" },
+    { name = "hub-common" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "edi-core", editable = "libs/edi_core" },
+    { name = "edi-mapping", editable = "libs/edi_mapping" },
+    { name = "hub-common", editable = "libs/hub_common" },
+]
 
 [[package]]
 name = "hypothesis"

@@ -156,6 +156,14 @@ def read_ordered_quantities(
     )
 
 
+def read_despatched_quantities(
+    message: Message, directory: Directory
+) -> dict[str, dict[str, Decimal]]:
+    """Order number to item to quantity, for one DESADV message."""
+    tree = arrange(message, directory)
+    return checks.despatched_quantities(tree) if tree else {}
+
+
 def arrange(message: Message, directory: Directory) -> Group | None:
     """The message sorted into its segment groups. None if its type isn't in the directory."""
     spec = directory.messages.get(message.header.value(2))
