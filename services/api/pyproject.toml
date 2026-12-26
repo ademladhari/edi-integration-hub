@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Search, detail and resend API for operators"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = []
+dependencies = ["edi-core", "fastapi>=0.120", "httpx>=0.28", "hub-common", "uvicorn>=0.38"]
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.15"]

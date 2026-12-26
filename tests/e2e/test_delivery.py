@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 
-from tests.e2e.conftest import Partner, Stack, eventually
+from tests.e2e.conftest import ROOT, Partner, Stack, eventually
 from tests.e2e.test_intake import orders
 
 ORDERS = 200
@@ -52,3 +52,67 @@ async def test_with_a_failure_rate_of_30_percent_every_order_arrives_once(
     )
     assert tries[0]["tries"] > ORDERS * 1.2
     assert tries[0]["answer_lost"] > 0, "no try failed after storing, the case that matters most"
+
+
+@pytest.fixture
+async def api(stack: Stack) -> AsyncIterator[httpx.AsyncClient]:
+    async with httpx.AsyncClient(
+        base_url=f"http://127.0.0.1:{stack.env['API_PORT']}",
+        headers={"X-API-Key": stack.env["API_KEY"]},
+    ) as client:
+        yield client
+
+
+async def test_an_outage_then_a_resend_and_a_refusal(
+    stack: Stack, partner_a: Partner, erp: httpx.AsyncClient, api: httpx.AsyncClient, run: str
+) -> None:
+    """Takes a good minute: the delivery service first has to use up all its tries."""
+    (await erp.patch("/admin/switches", json={"outage": True})).raise_for_status()
+    await partner_a.upload_all(orders(run, 20))
+
+    async def all_dead() -> None:
+        assert stack.statuses(run) == {"DEAD": 20}
+
+    await eventually(all_dead, 100)
+    found = (await api.get("/api/messages", params={"status": "DEAD", "number": run})).json()
+    assert found["total"] == 20
+
+    switches = {"outage": False, "refuse_numbers": [f"{run}-7"]}
+    (await erp.patch("/admin/switches", json=switches)).raise_for_status()
+    ids = [item["id"] for item in found["items"]]
+    result = (await api.post("/api/messages/resend", json={"ids": ids})).json()
+    assert sorted(result["done"]) == sorted(ids)
+
+    async def all_but_one_delivered() -> None:
+        assert stack.statuses(run) == {"DELIVERED": 19, "DEAD": 1}
+
+    await eventually(all_but_one_delivered)
+    (refused,) = [item["id"] for item in found["items"] if item["document_number"] == f"{run}-7"]
+    detail = (await api.get(f"/api/messages/{refused}")).json()
+    codes = [attempt["status_code"] for attempt in detail["attempts"]]
+    assert codes == [503] * 11 + [422], "11 tries in the outage, one for the refusal"
+
+
+async def test_a_corrected_mapping_and_a_reprocess(
+    stack: Stack, partner_a: Partner, api: httpx.AsyncClient, run: str
+) -> None:
+    table = ROOT / "mappings" / "partners" / "partner-a" / "products.csv"
+    good = table.read_bytes()
+    try:
+        table.write_bytes(good.replace(b"9522000010021,BUTTER-250G\n", b""))
+        await partner_a.upload_all(orders(run, 1))
+
+        async def failed() -> None:
+            assert stack.statuses(run) == {"FAILED": 1}
+
+        await eventually(failed)
+    finally:
+        table.write_bytes(good)
+    ids = list(ids_of(stack, run))
+    result = (await api.post("/api/messages/reprocess", json={"ids": ids})).json()
+    assert result["done"] == ids
+
+    async def delivered() -> None:
+        assert stack.statuses(run) == {"DELIVERED": 1}
+
+    await eventually(delivered)

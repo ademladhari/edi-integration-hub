@@ -43,7 +43,7 @@ def test_the_example_settings_cover_every_variable() -> None:
     settings = keys.read_env(ROOT / ".env.example")
     assert used == set(settings)
     for name, value in settings.items():
-        assert (value == keys.PLACEHOLDER) == name.endswith("PASSWORD")
+        assert (value == keys.PLACEHOLDER) == name.endswith(("PASSWORD", "KEY"))
 
 
 # --- Keys and passwords ---------------------------------------------------------------------
@@ -58,8 +58,8 @@ def project(tmp_path: Path) -> Path:
 
 def test_passwords_are_generated_once(project: Path) -> None:
     first = keys.create_env(project)
-    passwords = [value for name, value in first.items() if name.endswith("PASSWORD")]
-    assert len(passwords) == len(set(passwords)) == 3
+    passwords = [value for name, value in first.items() if name.endswith(("PASSWORD", "KEY"))]
+    assert len(passwords) == len(set(passwords)) == 5
     assert all(re.fullmatch(r"[0-9a-f]{32}", password) for password in passwords)
     assert keys.create_env(project) == first
 

@@ -99,11 +99,16 @@ make down     # stops everything and deletes its data
 
 | What | Where | Login |
 | --- | --- | --- |
+| API (try it at `/docs`) | <http://localhost:8080> | `X-API-Key`, or `admin`; both in `.env` |
+| Mock ERP (failure switches at `/docs`) | <http://localhost:8090> | none |
 | Grafana (dashboards) | <http://localhost:3001> | `admin`, password in `.env` |
 | RabbitMQ (queues) | <http://localhost:15672> | `hub`, password in `.env` |
 | Mailpit (test inbox) | <http://localhost:8025> | none |
 | Prometheus (metrics) | <http://localhost:9090> | none |
 | SFTP | `localhost`, port 2222 | `partner-a`, key file `keys/partner-a` |
+
+The logins are a simple stand-in for this demonstration: one user, one key, no HTTPS. A real
+installation would use the company's own login and separate rights per person.
 
 Everything listens on this computer only. If a port is taken, change it in `.env`.
 

@@ -3,6 +3,7 @@
 from edi_core.checks import number as read_number
 from edi_core.checks import read_dates
 from edi_core.contrl import AcknowledgementError, acknowledge, reasons_to_reject
+from edi_core.describe import DescribedSegment, DescribedValue, describe
 from edi_core.envelope import check_envelope
 from edi_core.errors import (
     EdifactSyntaxError,
@@ -22,7 +23,7 @@ from edi_core.rules import (
     read_ordered_quantities,
     read_rule_settings,
 )
-from edi_core.serializer import SerializeError, serialize
+from edi_core.serializer import SerializeError, escape, serialize
 from edi_core.specs import Directory, load_directory
 from edi_core.structure import Group
 from edi_core.tree import (
@@ -38,6 +39,8 @@ from edi_core.validator import validate
 __all__ = [
     "DEFAULT_RULES",
     "AcknowledgementError",
+    "DescribedSegment",
+    "DescribedValue",
     "Directory",
     "EdifactSyntaxError",
     "Element",
@@ -58,6 +61,8 @@ __all__ = [
     "arrange",
     "check_business_rules",
     "check_envelope",
+    "describe",
+    "escape",
     "load_directory",
     "parse",
     "read_dates",

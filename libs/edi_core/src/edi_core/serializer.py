@@ -77,7 +77,7 @@ def write_segment(segment: Segment, chars: ServiceChars) -> str:
 
 
 def _write_element(element: Element, chars: ServiceChars) -> str:
-    return chars.component.join(_trim([_escape(value, chars) for value in element.components]))
+    return chars.component.join(_trim([escape(value, chars) for value in element.components]))
 
 
 def _trim(values: list[str]) -> list[str]:
@@ -88,7 +88,8 @@ def _trim(values: list[str]) -> list[str]:
     return values[:end]
 
 
-def _escape(value: str, chars: ServiceChars) -> str:
+def escape(value: str, chars: ServiceChars) -> str:
+    """A value as it is written in a file, with an escape character where it needs one."""
     special = {chars.component, chars.element, chars.terminator, chars.release}
     if special.isdisjoint(value):
         return value

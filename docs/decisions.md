@@ -543,3 +543,24 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 
 - **Why:** trying them again changes nothing, and they would hold up the entries behind them. This
   happened here, when the format of the entries changed.
+
+## Step 14 – API
+
+### Change, queue, then commit
+
+- **What:** a resend locks the message, changes its status, queues it, and only then commits. The
+  receiving service takes the same lock before it looks.
+- **Why:** a crash in the middle must not leave a message MAPPED that is in no queue. It would wait
+  forever, and nobody would notice.
+
+### Login
+
+- **What:** one user with a password for the dashboard, one key for scripts. The session is a signed
+  cookie that scripts in the page can't read and other websites can't use.
+- **Rejected:** a table of users. It would look like real security without being it. A real installation
+  would use the company's login.
+
+### Counting from midnight is the dashboard's job
+
+- **What:** `/api/partners` counts from the time it is given.
+- **Why:** only the browser knows in which time zone "today" is.

@@ -789,6 +789,22 @@ wheels = [
 name = "hub-api"
 version = "0.1.0"
 source = { editable = "services/api" }
+dependencies = [
+    { name = "edi-core" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "hub-common" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "edi-core", editable = "libs/edi_core" },
+    { name = "fastapi", specifier = ">=0.120" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "hub-common", editable = "libs/hub_common" },
+    { name = "uvicorn", specifier = ">=0.38" },
+]
 
 [[package]]
 name = "hub-common"

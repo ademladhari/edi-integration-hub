@@ -132,12 +132,19 @@ async def test_with_a_third_of_all_requests_failing_everything_arrives_once(setu
     ids = await setup.mapped(100)
     async with setup.sessions() as session:  # with a limit of 4 tries, a few may give up
         await _until(lambda: _none_waiting(setup))
-        dead = list(await session.scalars(select(Message.id).where(Message.status == "DEAD")))
+        dead = list(
+            await session.scalars(
+                select(Message.id).where(
+                    Message.partner_id == setup.partner, Message.status == Status.DEAD
+                )
+            )
+        )
     for message_id in dead:
         await setup.resend(message_id)
     await setup.switch(failure_rate=0)
     await setup.wait_for({"DELIVERED": 100})
-    assert await setup.stored() == 100
+    stored = (await setup.erp.get("/documents", params={"limit": 1000})).json()
+    assert sorted(document["key"] for document in stored) == sorted(str(one) for one in ids)
     tries = [len(await setup.attempts(message_id)) for message_id in ids]
     assert sum(tries) > 120, "hardly anything failed, so nothing was tested"
 

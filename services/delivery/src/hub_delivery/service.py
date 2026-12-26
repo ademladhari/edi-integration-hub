@@ -81,9 +81,12 @@ class Delivery:
                 await queued.reject(requeue=False)
 
     async def _waiting(self, entry: queues.DeliveryEntry) -> Message | None:
-        """The message, if it still has to be delivered."""
+        """The message, if it still has to be delivered.
+
+        Taking the lock waits for a resend that is just being saved (see hub_api.actions).
+        """
         async with self._sessions() as session:
-            message = await session.get(Message, entry.message_id)
+            message = await session.get(Message, entry.message_id, with_for_update=True)
         return message if message and message.status == Status.MAPPED else None
 
     async def _ask(self, message: Message) -> Answer:

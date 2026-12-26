@@ -54,6 +54,22 @@ services:
       <<: *hub-environment
       HUB_ERP_URL: http://erp-mock:8000
 
+  api: # the dashboard and what is behind it
+    <<: *hub
+    command: ["uvicorn", "--factory", "hub_api.app:app", "--host", "0.0.0.0", "--no-access-log"]
+    environment:
+      <<: *hub-environment
+      HUB_DASHBOARD_USER: ${DASHBOARD_USER}
+      HUB_DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?run make keys first}
+      HUB_API_KEY: ${API_KEY:?run make keys first}
+    ports: ["127.0.0.1:${API_PORT}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
   erp-mock: # a pretend ERP that can be told to fail
     <<: *hub
     command: ["uvicorn", "--factory", "hub_erp_mock.app:app", "--host", "0.0.0.0", "--no-access-log"]

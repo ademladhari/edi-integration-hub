@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 14, API.
+**Next:** step 15, dashboard.
 
 ## Phase 1 – EDI core library
 
@@ -23,7 +23,7 @@ pass. Each check gets its command and a one-line result below.
 - [x] 11\. Processor service
 - [x] 12\. Mapping engine
 - [x] 13\. Delivery service and mock ERP
-- [ ] 14\. API
+- [x] 14\. API
 - [ ] 15\. Dashboard
 
 ## Phase 3 – Monitoring and operations
@@ -239,3 +239,15 @@ Run on 2026-12-26 in the cloud container.
 | Repeated and outdated queue entries | `make integration` | Pass: no duplicate, no wrong DEAD |
 | Trouble with our own database | `make integration` | Pass: uses up none of the tries |
 | Tests notice bugs | seven bugs added one at a time, then removed | Six caught. The seventh did no harm, because the next try corrects it |
+
+### Step 14 – API
+
+Run on 2026-12-26 in the cloud container.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every endpoint | `make integration` | Pass, 30 tests |
+| Nothing is open without a login | `make integration` | Pass: a test reads the list of endpoints, so a new one can't be forgotten |
+| Resend, end to end | `make e2e` | Pass: 20 orders DEAD in an outage, resent, 19 DELIVERED and one refused with 4xx |
+| Reprocess, end to end | `make e2e` | Pass: FAILED, then DELIVERED after the table was corrected |
+| Tests notice bugs | three bugs added one at a time, then removed | All caught |

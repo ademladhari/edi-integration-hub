@@ -5,17 +5,15 @@ from typing import Any
 
 from edi_core import (
     Directory,
-    Element,
     FunctionalGroup,
     Interchange,
     Issue,
     Message,
     Segment,
     ServiceChars,
+    describe,
 )
-from edi_core.content import CODE_AGENCY, uses_un_codes
 from edi_core.serializer import write_segment
-from edi_core.specs import ElementSpec, ValueSpec
 from edi_core.structure import Group, group_segments
 
 # --- JSON -----------------------------------------------------------------------------------
@@ -125,42 +123,14 @@ def _levels(group: Group, depth: int = 1) -> dict[int, int]:
 def explain(tree: Interchange, directory: Directory) -> Iterator[str]:
     """Every value with its official name, and every code with its meaning."""
     for segment, _ in _with_depth(tree, directory):
-        spec = directory.segments.get(segment.tag)
-        name = _sentence_case(spec.name) if spec else "not in the directory"
-        yield f"{segment.tag}  {name}  (line {segment.position.line})"
-        yield from _explain_values(segment, directory)
+        found = describe(segment, directory)
+        yield f"{segment.tag}  {found.name}  (line {segment.position.line})"
+        for element in found.elements:
+            for part in element:
+                if part.value:
+                    shown = f"{part.value}  = {part.meaning}" if part.meaning else part.value
+                    yield f"     {part.ref:>4}  {part.name:<40}  {shown}"
         yield ""
-
-
-def _explain_values(segment: Segment, directory: Directory) -> Iterator[str]:
-    spec = directory.segments.get(segment.tag)
-    for number, element in enumerate(segment.elements, start=1):
-        known = spec.elements[number - 1] if spec and number <= len(spec.elements) else None
-        for position, value in enumerate(element.components, start=1):
-            if not value:
-                continue
-            if known is None or position > len(known.components):
-                yield f"     {'?':>4}  {'(no official name)':<40}  {value}"
-                continue
-            part = known.components[position - 1]
-            meaning = _meaning(value, part, known, element, directory)
-            shown = f"{value}  = {meaning}" if meaning else value
-            yield f"     {part.ref:>4}  {_sentence_case(part.name):<40}  {shown}"
-
-
-def _meaning(
-    value: str, part: ValueSpec, spec: ElementSpec, element: Element, directory: Directory
-) -> str:
-    """The official name of a code. Empty if it comes from a list that isn't the UN's."""
-    in_composite = spec.composite and not spec.ref.startswith("S")
-    if in_composite and part.ref != CODE_AGENCY and not uses_un_codes(element, spec):
-        return ""
-    return directory.codes.get(part.ref, {}).get(value, "")
-
-
-def _sentence_case(name: str) -> str:
-    """The directory writes some names in capitals."""
-    return name.capitalize() if name.isupper() else name
 
 
 # --- Issues ---------------------------------------------------------------------------------
