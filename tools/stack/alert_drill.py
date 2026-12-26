@@ -2,7 +2,8 @@
 
 It takes about 25 minutes, because some alerts wait for 10 or 15 minutes on purpose. It slows down
 the pretend ERP, stops services, and puts all of it back at the end, also after an error.
-`make alert-drill PART=messages` or `PART=services` does only one half.
+`make alert-drill PART=messages` or `PART=services` does only one half, and `PART=partner` only the
+three alerts about a single partner, in about 5 minutes.
 """
 
 import asyncio
@@ -18,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from confirm import confirm_all
 from keys import ROOT, read_env
 from send import log_in, upload, with_new_reference
 from traffic import run as send_traffic
@@ -28,6 +30,7 @@ MAPPINGS = ROOT / "mappings" / "partners"
 GUEST = MAPPINGS / "partner-c"  # has an SFTP account, but normally no folder
 JUNK = "not an entry (alert drill)"
 SILENT_AFTER = 36  # seconds
+CONFIRM_WITHIN = 18  # seconds
 # A folder of its own: Compose would keep the real archive if this used the same one.
 SMALL_DISK = """
 services:
@@ -138,6 +141,7 @@ class Drill:
     async def new_partner_without_a_mapping(self) -> None:
         GUEST.mkdir()
         text = f"name: Alert drill\nsilent_after_hours: {SILENT_AFTER / 3600}\n"
+        text += f"confirm_within_hours: {CONFIRM_WITHIN / 3600}\n"
         (GUEST / "partner.yaml").write_text(text, "utf-8")
         await asyncio.sleep(5)  # intake looks every two seconds
         number = f"DRILL-FAIL-{self.name}"
@@ -150,9 +154,13 @@ class Drill:
                 start + SILENT_AFTER, 300,
             ),
         )  # fmt: skip
-        for name in ("orders.yaml", "products.csv", "units.csv"):
+        for name in ("orders.yaml", "products.csv", "units.csv", "ordrsp.yaml"):
             shutil.copy(MAPPINGS / "partner-a" / name, GUEST)
         await self.rescue("reprocess", "partner-c", "FAILED", number)
+        start = time.time()  # the order arrives, and nobody confirms our answer to it
+        cause = "the partner sends no CONTRL"
+        await self.email("OutboundNotAcknowledged", "partner-c", cause, start, 1300)
+        await confirm_all(["partner-c"])
 
     async def junk_in_a_queue(self) -> None:
         start = time.time()
@@ -238,9 +246,11 @@ class Drill:
             raise RuntimeError(f"{GUEST} exists, but this drill needs partner-c for itself")
         await self.quiet_start()
         try:
-            if part != "services":
+            if part == "partner":
+                await self.new_partner_without_a_mapping()
+            if part in ("all", "messages"):
                 await self.trouble_with_messages()
-            if part != "messages":
+            if part in ("all", "services"):
                 await self.trouble_with_services()
         finally:
             off = {"failure_rate": 0, "latency_ms": 0, "outage": False, "refuse_numbers": []}
@@ -248,6 +258,8 @@ class Drill:
             if GUEST.exists():
                 shutil.rmtree(GUEST)
             await self.all_up_again()
+            await asyncio.sleep(10)  # the last orders are being answered
+            await confirm_all([])
 
     async def all_up_again(self) -> None:
         """Without the database, intake crashes again and again. Docker then waits up to a minute
@@ -273,7 +285,7 @@ class Drill:
             await asyncio.sleep(10)
 
     async def nothing_is_waiting(self) -> bool:
-        query = {"status": ["RECEIVED", "VALIDATED", "MAPPED", "FAILED", "DEAD"]}
+        query = {"status": ["RECEIVED", "VALIDATED", "MAPPED", "FAILED", "DEAD", "CREATED"]}
         return bool((await self.api("GET", "/api/messages", params=query))["total"] == 0)
 
 
@@ -297,6 +309,6 @@ async def main(part: str) -> int:
 
 if __name__ == "__main__":
     wanted = sys.argv[1] if len(sys.argv) > 1 else "all"
-    if wanted not in ("all", "messages", "services"):
-        sys.exit("choose one part: messages or services")
+    if wanted not in ("all", "messages", "services", "partner"):
+        sys.exit("choose one part: messages, services or partner")
     sys.exit(asyncio.run(main(wanted)))

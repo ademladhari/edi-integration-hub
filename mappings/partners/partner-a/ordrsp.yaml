@@ -1,0 +1,21 @@
+# Partner A: our order response, from the ERP's answer to ORDRSP. How templates work: docs/mapping.md
+segments:
+  - BGM+231+{number}+{decision|function}
+  - DTM+137:{issued|date}:102
+  - DTM+69:{delivery|date|optional}:102
+  - FTX+ACD+++{reason|text|optional}
+  - RFF+ON:{order_number}
+  - NAD+BY+{buyer.gln}::9
+  - NAD+SU+{supplier.gln}::9
+  - CUX+2:{currency|optional}:9
+  - each: lines
+    segments:
+      - LIN+{number}+{decision|action}+{sku|products.csv}:EN
+      - QTY+21:{ordered}:{unit|units.csv}
+      - QTY+113:{confirmed}:{unit|units.csv}
+      - PRI+AAA:{unit_price|optional}
+  - UNS+S
+  - CNT+2:{lines|count}
+tables:
+  function: {accepted: 29, changed: 30, rejected: 27} # element 1225
+  action: {accepted: 5, changed: 3, rejected: 7} # element 1229

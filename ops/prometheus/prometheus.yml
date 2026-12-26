@@ -32,7 +32,7 @@ scrape_configs:
       - {targets: ["grafana:3000"], labels: {service: grafana}}
   - job_name: hub
     static_configs:
-      - targets: ["intake:8000", "processor:8000", "delivery:8000", "api:8000"]
+      - targets: ["intake:8000", "processor:8000", "delivery:8000", "outbound:8000", "api:8000"]
     relabel_configs:
       - source_labels: [__address__]
         regex: (.+):\d+

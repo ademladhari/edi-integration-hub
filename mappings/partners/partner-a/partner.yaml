@@ -1,3 +1,4 @@
 # The partner's name as operators see it. The folder name is the SFTP account.
 name: Testmarkt GmbH
 silent_after_hours: 24 # they send every day, so a day without a file is worth a call
+confirm_within_hours: 4 # their system answers at once, but a restart may take a while

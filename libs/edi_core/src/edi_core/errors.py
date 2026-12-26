@@ -66,6 +66,9 @@ class ErrorCode(StrEnum):
     DUPLICATE_LINE_NUMBER = "DUPLICATE_LINE_NUMBER"
     DESPATCHED_TOO_MUCH = "DESPATCHED_TOO_MUCH"
 
+    # A CONTRL answers something that was never sent (found by whoever knows what was sent).
+    UNKNOWN_REFERENCE = "UNKNOWN_REFERENCE"
+
 
 class Severity(StrEnum):
     """Whether an issue rejects the message or is only worth knowing."""
@@ -142,6 +145,7 @@ CONTRL_CODES = MappingProxyType(
         ErrorCode.INVALID_GLN: SyntaxErrorCode.INVALID_VALUE,
         ErrorCode.DUPLICATE_LINE_NUMBER: SyntaxErrorCode.DUPLICATE_DETECTED,
         ErrorCode.DESPATCHED_TOO_MUCH: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.UNKNOWN_REFERENCE: SyntaxErrorCode.REFERENCES_DO_NOT_MATCH,
     }
 )
 

@@ -274,7 +274,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum(rate(hub_messages_total{status=\"REJECTED\"}[1h])) / (sum(rate(hub_messages_total{status=~\"REJECTED|VALIDATED\"}[1h])) > 0)",
+          "expr": "sum(rate(hub_messages_total{type!=\"CONTRL\", status=\"REJECTED\"}[1h])) / (sum(rate(hub_messages_total{type!=\"CONTRL\", status=~\"REJECTED|VALIDATED\"}[1h])) > 0)",
           "legendFormat": "__auto",
           "editorMode": "code",
           "instant": true,
@@ -800,7 +800,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum(rate(hub_messages_total{status=\"REJECTED\"}[5m])) / (sum(rate(hub_messages_total{status=~\"REJECTED|VALIDATED\"}[5m])) > 0)",
+          "expr": "sum(rate(hub_messages_total{type!=\"CONTRL\", status=\"REJECTED\"}[5m])) / (sum(rate(hub_messages_total{type!=\"CONTRL\", status=~\"REJECTED|VALIDATED\"}[5m])) > 0)",
           "legendFormat": "rejected",
           "editorMode": "code",
           "instant": false,

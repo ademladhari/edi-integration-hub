@@ -49,6 +49,16 @@ function PartnerCard({ partner }: { partner: PartnerHealth }) {
         </dd>
         <dt>Undelivered</dt>
         <dd>{stuck ? <a href={href("undelivered")}>{count(stuck, "message")}</a> : "None"}</dd>
+        <dt>Not confirmed</dt>
+        <dd>
+          {partner.unconfirmed ? (
+            <a href={href("messages", { partner: partner.id, type: "ORDRSP" })}>
+              {count(partner.unconfirmed, "message")} from us
+            </a>
+          ) : (
+            "None"
+          )}
+        </dd>
       </dl>
     </li>
   );

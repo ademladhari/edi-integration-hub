@@ -3,6 +3,7 @@
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import yaml
 from sqlalchemy.dialects.postgresql import insert
@@ -22,6 +23,8 @@ class PartnerFolder:
     path: Path
     silent_after_hours: float | None = None
     """How long this partner may send nothing before an alert says so. None: forever."""
+    confirm_within_hours: float | None = None
+    """How long they may take to confirm what we sent with a CONTRL. None: they never do."""
 
 
 def read_partners(mappings: Path) -> tuple[list[PartnerFolder], dict[str, str]]:
@@ -50,12 +53,17 @@ def _read_partner(file: Path) -> PartnerFolder:
     active = content.get("active", True)
     if not isinstance(active, bool):
         raise ValueError(f"active must be true or false, not {active!r}")
-    hours = content.get("silent_after_hours")
+    silent, confirm = _hours(content, "silent_after_hours"), _hours(content, "confirm_within_hours")
+    return PartnerFolder(file.parent.name, name, active, file.parent, silent, confirm)
+
+
+def _hours(content: dict[str, Any], key: str) -> float | None:
+    hours = content.get(key)
     if hours is not None and (
         isinstance(hours, bool) or not isinstance(hours, int | float) or not hours > 0
     ):
-        raise ValueError(f"silent_after_hours must be a number above 0, not {hours!r}")
-    return PartnerFolder(file.parent.name, name, active, file.parent, hours)
+        raise ValueError(f"{key} must be a number above 0, not {hours!r}")
+    return hours
 
 
 async def save_partners(

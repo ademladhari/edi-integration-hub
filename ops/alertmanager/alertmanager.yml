@@ -18,15 +18,17 @@ route:
 # An alert that is only the consequence of another one is held back. The cause is enough.
 inhibit_rules:
   - source_matchers: [alertname="ServiceDown", service="postgres"]
-    target_matchers: [alertname="ServiceDown", service="intake"]
+    target_matchers: [alertname="ServiceDown", service=~"intake|outbound"]
   - source_matchers: [alertname="ServiceDown", service="rabbitmq"]
     target_matchers: [alertname="ServiceDown", service=~"processor|delivery"]
   - source_matchers: [alertname="ServiceDown", service=~"intake|api|postgres|rabbitmq"]
     target_matchers: [alertname="PartnerSilent"]
   - source_matchers: [alertname="ServiceDown", service=~"processor|delivery|postgres|rabbitmq"]
     target_matchers: [alertname=~"QueueBacklogGrowing|DeliveryLatencyHigh"]
+  - source_matchers: [alertname="ServiceDown", service=~"intake|processor|outbound|postgres|rabbitmq"]
+    target_matchers: [alertname="OutboundNotAcknowledged"]
   - source_matchers: [alertname="SftpPollFailing"]
-    target_matchers: [alertname="PartnerSilent"]
+    target_matchers: [alertname=~"PartnerSilent|OutboundNotAcknowledged"]
     equal: [partner]
 
 receivers:

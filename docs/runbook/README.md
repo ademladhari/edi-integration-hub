@@ -15,6 +15,7 @@ here.
 | [PoisonQueueNotEmpty](PoisonQueueNotEmpty.md) | A queue entry that no service can handle | critical |
 | [HighRejectRate](HighRejectRate.md) | A partner sends many files with errors | warning |
 | [PartnerSilent](PartnerSilent.md) | A partner sends nothing | warning |
+| [OutboundNotAcknowledged](OutboundNotAcknowledged.md) | A partner doesn't confirm our messages, or refuses them | warning |
 | [DeliveryLatencyHigh](DeliveryLatencyHigh.md) | Messages arrive, but too slowly | warning |
 | [QueueBacklogGrowing](QueueBacklogGrowing.md) | Work piles up faster than it is done | warning |
 

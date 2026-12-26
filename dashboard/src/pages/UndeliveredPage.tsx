@@ -29,12 +29,24 @@ export function UndeliveredPage() {
         run={api.reprocess}
         empty="Nothing here. Every accepted message could be mapped."
       />
+      <Stuck
+        status="REJECTED"
+        direction="out"
+        title="Refused by the partner"
+        help="The partner's system didn't accept our message. Open it to see why. Correct our template for them, then reprocess."
+        action="Reprocess"
+        done="reprocessed"
+        run={api.reprocess}
+        empty="Nothing here. No partner has refused a message from us."
+      />
     </>
   );
 }
 
 function Stuck(props: {
-  status: "DEAD" | "FAILED";
+  status: "DEAD" | "FAILED" | "REJECTED";
+  /** Only messages from us. */
+  direction?: "out";
   title: string;
   help: string;
   action: string;
@@ -44,6 +56,7 @@ function Stuck(props: {
 }) {
   const { status, title, action } = props;
   const query = new URLSearchParams({ status, limit: String(LIMIT) });
+  if (props.direction) query.set("direction", props.direction);
   const { data, error, reload } = usePolling<Page>(status, () => api.messages(query));
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState<string>();

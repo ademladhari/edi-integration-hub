@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 19, outbound order responses. Step 18 is written, but stays open until its alert pages have
+**Next:** step 20, synthetic message generator. Step 18 is written, but stays open until its alert pages have
 been followed in the failure tests of step 22. Still open for Adem: a good and a broken file through
 FileZilla (step 15), and reading two runbook pages and resending dead messages (step 18).
 
@@ -36,7 +36,7 @@ FileZilla (step 15), and reading two runbook pages and resending dead messages (
 
 ## Phase 4 – Outbound messages, load test, failure tests
 
-- [ ] 19\. Outbound order responses (ORDRSP)
+- [x] 19\. Outbound order responses (ORDRSP)
 - [ ] 20\. Synthetic message generator
 - [ ] 21\. Load test
 - [ ] 22\. Failure tests
@@ -368,3 +368,25 @@ failure tests of step 22.
 
 Corrected after trying: how to search the SFTP log, which partner a replay must use, and that intake follows
 up to a minute after PostgreSQL.
+
+### Step 19 – Outbound order responses
+
+Run on 2026-12-26 on Adem's laptop.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| An order from partner A gives an ORDRSP in A's outbox that passes our validator, and pydifact reads the same type from it | `pytest tests/e2e/test_outbound.py` | Pass |
+| A rejected order gives an ORDRSP with the rejection: 27 for the order, 7 for each line, and the reason | the same | Pass |
+| A missing CONTRL causes the alert | `make alert-drill PART=partner` | Email 1 min 58 s after the order. 18 s was the limit in this test, and the rule waits for 1 min |
+| pydifact and our parser read the same values | `pytest tests/unit/mapping` | Pass, for six files |
+| A refusal is corrected on the dashboard and sent again | `pytest tests/e2e/test_outbound.py` | Pass |
+| A stop before or after any step loses nothing and sends nothing twice | `pytest tests/integration/test_outbound.py` | Pass, 27 tests |
+| Unit | `make test` | Pass, 998 tests, 1 skipped, 99.83% coverage. This includes the first tests of step 20 |
+| Integration | `pytest tests/integration`, in four parts | Pass, 213 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | 22 of 24. Two dashboard tests didn't expect the order responses in the list. Corrected, then all 9 passed |
+
+`validate()` of pydifact is an empty function, so it can't confirm that a message follows the standard. It only
+proves that a program that isn't ours can read the file.
+
+Found by the end-to-end tests: one test takes a product out of partner A's table for a moment. The answers to
+20 older orders were just being written, so they became FAILED, which is right. The test now waits for them.

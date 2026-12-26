@@ -93,6 +93,8 @@ tests:
     input_series:
       - {series: 'hub_messages_total{partner="a", type="ORDERS", status="REJECTED"}', values: '0x10 0+5x50'}
       - {series: 'hub_messages_total{partner="a", type="ORDERS", status="VALIDATED"}', values: '0+5x60'}
+      # Many confirmations must not hide that every second order is wrong.
+      - {series: 'hub_messages_total{partner="a", type="CONTRL", status="VALIDATED"}', values: '0+50x60'}
       - {series: 'hub_messages_total{partner="fine", type="ORDERS", status="REJECTED"}', values: '0+1x60'}
       - {series: 'hub_messages_total{partner="fine", type="ORDERS", status="VALIDATED"}', values: '0+9x60'}
       # One bad file every five minutes: nothing but errors, but too few to say anything.
@@ -137,6 +139,45 @@ tests:
             exp_annotations:
               summary: 1 message(s) from b wait for a corrected mapping or rules file
               runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/MessagesFailed.md
+
+  - name: OutboundNotAcknowledged follows the limit of each partner
+    interval: 1m
+    input_series:
+      - {series: 'hub_outbound_waiting_since_timestamp_seconds{partner="a", service="api"}', values: '0x100 _x20'}
+      - {series: 'hub_partner_confirm_limit_seconds{partner="a", service="outbound"}', values: '3600x200'}
+      - {series: 'hub_outbound_refused{partner="a", service="api"}', values: '0x200'}
+      # Has more time.
+      - {series: 'hub_outbound_waiting_since_timestamp_seconds{partner="b", service="api"}', values: '0x200'}
+      - {series: 'hub_partner_confirm_limit_seconds{partner="b", service="outbound"}', values: '86400x200'}
+      # Never confirms anything, and that is agreed.
+      - {series: 'hub_outbound_waiting_since_timestamp_seconds{partner="c", service="api"}', values: '0x200'}
+      - {series: 'hub_outbound_refused{partner="c", service="api"}', values: '0x200'}
+    alert_rule_test:
+      - {eval_time: 59m, alertname: OutboundNotAcknowledged, exp_alerts: []}
+      - eval_time: 65m
+        alertname: OutboundNotAcknowledged
+        exp_alerts:
+          - exp_labels: {partner: a, severity: warning}
+            exp_annotations:
+              summary: a has refused a message from us, or hasn't confirmed it in time
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/OutboundNotAcknowledged.md
+      - {eval_time: 110m, alertname: OutboundNotAcknowledged, exp_alerts: []}
+
+  - name: OutboundNotAcknowledged comes at once for a refusal, until it is corrected
+    interval: 10s
+    input_series:
+      - {series: 'hub_outbound_refused{partner="a", service="api"}', values: '0x5 2x20 0x20'}
+      - {series: 'hub_partner_confirm_limit_seconds{partner="a", service="outbound"}', values: '3600x50'}
+    alert_rule_test:
+      - {eval_time: 50s, alertname: OutboundNotAcknowledged, exp_alerts: []}
+      - eval_time: 3m
+        alertname: OutboundNotAcknowledged
+        exp_alerts:
+          - exp_labels: {partner: a, severity: warning}
+            exp_annotations:
+              summary: a has refused a message from us, or hasn't confirmed it in time
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/OutboundNotAcknowledged.md
+      - {eval_time: 6m, alertname: OutboundNotAcknowledged, exp_alerts: []}
 
   - name: PoisonQueueNotEmpty looks at one queue only
     interval: 10s

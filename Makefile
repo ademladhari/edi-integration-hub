@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send demo-traffic alert-tests alert-drill status logs restart down e2e
+.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -17,6 +17,7 @@ help:
 	@echo "up         start the local stack and wait until all of it is healthy"
 	@echo "smoke      check that every part of the running stack works"
 	@echo "send       upload a file as a partner: make send FILE=order.edi PARTNER=partner-b"
+	@echo "confirm    answer our order responses as the partners do; REFUSE=1 to refuse them"
 	@echo "demo-traffic  send files for some minutes: make demo-traffic MINUTES=2"
 	@echo "alert-tests  test the alert rules and check the settings of Alertmanager"
 	@echo "alert-drill  cause every alert on the running stack, about 25 minutes"
@@ -67,6 +68,11 @@ PARTNER := partner-a
 send:
 	$(RUN) python tools/stack/send.py --new --partner $(PARTNER) $(FILE)
 
+# Without PARTNER=...: all of them.
+REFUSE :=
+confirm:
+	$(RUN) python tools/stack/confirm.py $(if $(filter command line,$(origin PARTNER)),$(PARTNER)) $(if $(REFUSE),--refuse)
+
 MINUTES := 2
 demo-traffic:
 	$(RUN) python tools/stack/traffic.py --minutes $(MINUTES)
@@ -76,7 +82,7 @@ alert-tests: keys
 	$(COMPOSE) run --rm --no-deps -T --entrypoint promtool prometheus test rules ../etc/prometheus/tests/alerts.yml
 	$(COMPOSE) run --rm --no-deps -T --entrypoint amtool alertmanager check-config ../etc/alertmanager/alertmanager.yml
 
-# PART=messages or PART=services for one half of it.
+# PART=messages or PART=services for one half of it, PART=partner for the shortest part.
 PART := all
 alert-drill:
 	$(RUN) python tools/stack/alert_drill.py $(PART)

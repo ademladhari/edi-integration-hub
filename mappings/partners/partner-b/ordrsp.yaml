@@ -1,0 +1,17 @@
+# Partner B: our order response to ORDRSP. They differ from partner A in three ways, marked below.
+segments:
+  - BGM+231+{number}+{decision|function}
+  - DTM+137:{issued|date}:102
+  - DTM+69:{delivery|date|optional}:102
+  - RFF+ON:{order_number}
+  - NAD+BY+{buyer.gln}::9
+  - NAD+SU+{supplier.gln}::9
+  - each: lines
+    segments:
+      - LIN+{number}+{decision|action}+{sku|products.csv}:IN # their own item numbers
+      - QTY+113:{confirmed} # only what they will get, and always pieces
+  - UNS+S
+  - CNT+2:{lines|count}
+tables:
+  function: {accepted: 29, changed: 4, rejected: 27} # 4 for a change, because their system is older
+  action: {accepted: 5, changed: 3, rejected: 7}

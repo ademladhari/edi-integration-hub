@@ -73,7 +73,7 @@ async def test_a_new_file_appears_and_can_be_searched(
     await expect(page.get_by_text("No message fits these filters.")).to_be_visible()
     await partner_a.upload_all(orders(run, 3))
     rows = page.locator("tbody tr")
-    await expect(rows).to_have_count(3)  # without reloading the page
+    await expect(rows).to_have_count(6)  # orders and our responses, without reloading the page
     await expect(rows.filter(has_text="Delivered")).to_have_count(3)
     await page.get_by_label("Status").select_option("Rejected")
     await expect(page.get_by_text("No message fits these filters.")).to_be_visible()
@@ -93,7 +93,7 @@ async def test_the_page_of_a_delivered_message(
 ) -> None:
     await partner_a.upload_all(orders(run, 1))
     await search(page, run)
-    await page.get_by_role("link", name=f"{run}-0").click()
+    await page.get_by_role("link", name=f"{run}-0", exact=True).click()
     await expect(page.get_by_role("heading", name=f"Order {run}-0")).to_be_visible()
     track = page.get_by_role("list", name="Way through the hub")
     await expect(track.locator("[aria-current=step]")).to_contain_text("Delivered")

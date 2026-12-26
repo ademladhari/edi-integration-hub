@@ -38,6 +38,19 @@ def test_a_status_counts_once_it_is_committed() -> None:
     assert counted("commit", "ORDERS", "MAPPED") == 1
 
 
+def test_messages_from_us_are_counted_apart() -> None:
+    """Otherwise a partner's refusal of our message would raise their own share of errors."""
+    metrics.prepare_outbound(["apart"], ["REJECTED"])
+    wrapped = Wrapped()
+    message = Message(partner_id="apart", message_type="ORDRSP", direction="out")
+    labels = {"partner": "apart", "status": "REJECTED"}
+    assert REGISTRY.get_sample_value("hub_outbound_messages_total", labels) == 0
+    with wrapped.sync_session.begin():
+        metrics.count_when_committed(cast(AsyncSession, wrapped), message, "REJECTED")
+    assert REGISTRY.get_sample_value("hub_outbound_messages_total", labels) == 1
+    assert counted("apart", "other", "REJECTED") is None
+
+
 def test_a_status_that_is_rolled_back_never_counts() -> None:
     wrapped = Wrapped()
     message = Message(partner_id="rollback", message_type="ORDERS")

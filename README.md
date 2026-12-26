@@ -2,7 +2,7 @@
 
 A small, working EDI hub. It receives UN/EDIFACT D.96A orders, despatch advices and invoices
 from trading partners over SFTP, validates them, converts them to JSON for an ERP, sends
-acknowledgements back, and recovers from failures.
+acknowledgements and the ERP's order responses back, and recovers from failures.
 
 **Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
 dashboard to follow it and Grafana to watch it. Load tests and failure tests come next.
@@ -123,6 +123,10 @@ make send FILE=tests/samples/invalid/structure/letters-in-number.edi
 The first one appears on the dashboard and is delivered. The second is rejected, and its page marks
 the value that isn't a number. `make send` gives each copy a new control reference. Without that, the
 hub would rightly call the second copy a duplicate.
+
+An accepted order also gets an order response from the pretend ERP, which goes back to the partner as
+ORDRSP. `make confirm` plays the partner's system and confirms it with a CONTRL. If nobody does that for
+some hours, an alert comes.
 
 To act as the partner by hand, use [FileZilla](https://filezilla-project.org/):
 

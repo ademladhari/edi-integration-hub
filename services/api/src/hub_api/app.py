@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import httpx
@@ -34,6 +34,14 @@ LAST_MESSAGE = Gauge(
     "hub_partner_last_message_timestamp_seconds",
     "When a partner last sent something. If never: when the hub got to know them",
     ["partner"],
+)
+WAITING_SINCE = Gauge(
+    "hub_outbound_waiting_since_timestamp_seconds",
+    "Since when the oldest message to a partner hasn't been confirmed. Missing if there is none",
+    ["partner"],
+)
+REFUSED = Gauge(
+    "hub_outbound_refused", "Messages that a partner refused and nobody has corrected", ["partner"]
 )
 DATABASE_UP = Gauge("hub_database_up", "Whether the API reaches the database: 1 or 0")
 
@@ -69,17 +77,20 @@ router = APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])
 async def search_messages(
     services: Needs,
     partner: str | None = None,
-    type: Annotated[str | None, Query(description="ORDERS, DESADV or INVOIC")] = None,
+    type: Annotated[str | None, Query(description="such as ORDERS")] = None,
     status: Annotated[list[Status] | None, Query()] = None,
     since: Annotated[AwareDatetime | None, Query(description="received at or after")] = None,
     until: Annotated[AwareDatetime | None, Query(description="received before")] = None,
     number: Annotated[
         str | None, Query(max_length=100, description="part of a document or order number")
     ] = None,
+    direction: Annotated[
+        Literal["in", "out"] | None, Query(description="in: from the partner, out: from us")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> queries.Page:
-    where = queries.conditions(partner, type, status, since, until, number)
+    where = queries.conditions(partner, type, status, since, until, number, direction)
     async with services.sessions() as session:
         return await queries.search(session, where, limit, offset)
 
@@ -104,6 +115,8 @@ async def _raw(services: Services, message_id: UUID) -> tuple[Message, Interchan
     if row is None:
         raise HTTPException(404, "there is no such message")
     message, interchange = row
+    if not interchange.archive_path:
+        raise HTTPException(404, "there is no file yet")
     data = await asyncio.to_thread(services.archive.read, interchange.archive_path)
     return message, interchange, data
 
@@ -117,7 +130,7 @@ async def get_content(services: Needs, message_id: UUID) -> Content:
 
 @router.get("/messages/{message_id}/file", tags=["messages"])
 async def download_file(services: Needs, message_id: UUID) -> Response:
-    """The file exactly as the partner sent it."""
+    """The file exactly as it was received or sent."""
     _, interchange, data = await _raw(services, message_id)
     return Response(
         data,
@@ -131,13 +144,14 @@ async def download_file(services: Needs, message_id: UUID) -> Response:
 
 @router.post("/messages/resend", tags=["actions"])
 async def resend(services: Needs, selection: Selection, user: auth.LoggedIn) -> Outcome:
-    """Deliver DEAD messages again."""
+    """Deliver DEAD messages to the ERP again, or put our own SENT ones in the outbox again."""
     return await services.actions.resend(selection.ids, user.name)
 
 
 @router.post("/messages/reprocess", tags=["actions"])
 async def reprocess(services: Needs, selection: Selection, user: auth.LoggedIn) -> Outcome:
-    """Map FAILED messages again, after the mapping was corrected."""
+    """Map FAILED messages again, after the mapping was corrected. For messages from us, also
+    those that the partner REJECTED."""
     return await services.actions.reprocess(selection.ids, user.name)
 
 
@@ -218,10 +232,14 @@ async def metrics(services: Needs) -> Response:
     """Always answers. Without a database, it says so and leaves out what it can't know."""
     waiting: dict[tuple[str, str], int] = {}
     last: dict[str, datetime] = {}
+    unconfirmed: dict[str, datetime] = {}
+    refused: dict[str, int] = {}
     try:
         async with asyncio.timeout(5), services.sessions() as session:
             waiting = await queries.open_messages(session)
             last = await queries.last_messages(session)
+            unconfirmed = await queries.oldest_unconfirmed(session)
+            refused = await queries.refused_by_partners(session)
     except (SQLAlchemyError, OSError, TimeoutError):
         log.warning("no metrics from the database", exc_info=True)
         DATABASE_UP.set(0)
@@ -233,6 +251,12 @@ async def metrics(services: Needs) -> Response:
     LAST_MESSAGE.clear()
     for partner, at in last.items():
         LAST_MESSAGE.labels(partner).set(at.timestamp())
+    WAITING_SINCE.clear()
+    for partner, at in unconfirmed.items():
+        WAITING_SINCE.labels(partner).set(at.timestamp())
+    REFUSED.clear()
+    for partner, count in refused.items():
+        REFUSED.labels(partner).set(count)
     return Response(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
 

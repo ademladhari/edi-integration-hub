@@ -747,3 +747,67 @@ before it.
 
 - **What:** if the ERP will never take a message, it stays DEAD, and its alert goes on. The runbook says to
   silence it. A "close" action would need a new status, so it isn't built without a decision.
+
+## Step 19 – Outbound order responses
+
+### Messages from us have a lifecycle of their own
+
+- **What:** CREATED → VALIDATED → SENT → ACKNOWLEDGED, as planned. Three more ways: FAILED if our template is
+  wrong, REJECTED if the partner refuses the file, and both can be reprocessed. An operator can also send a
+  file again. They are rows in the same tables as the partners' messages, marked with `direction`.
+- **Why the same tables:** history, search, dashboard and archive work for them without new code.
+- **Why their own counter:** `hub_outbound_messages_total` is separate from `hub_messages_total`. Otherwise a
+  partner's refusal of our file would raise their own share of errors.
+
+### A partner's CONTRL becomes MATCHED
+
+- **What:** the plan has no status for it. A CONTRL that fits one of our files is MATCHED, which is an end. One
+  that names a file we never sent to this partner is REJECTED with the new code UNKNOWN_REFERENCE.
+- **Why:** it is no business document, so it is neither mapped nor delivered. But it must not vanish: it is
+  the proof that the partner has our answer.
+- **All action codes count:** 3, 4 and 6 refuse something, at any level. Partners also use codes for yes that
+  our own answers never contain.
+- **CONTRL is left out of the share of rejected messages.** Partners confirm far more than they get wrong, so
+  the confirmations would hide their errors.
+
+### The ERP is asked, it doesn't call us
+
+- **What:** the outbound service asks the ERP every two seconds for new answers, and tells it afterwards which
+  ones are safely stored. Until then, the ERP offers them again.
+- **Why:** if the ERP called us, it would need our address, a password, and its own way to try again. This way
+  neither a crash nor an outage on either side can lose an answer. Its id tells us if we already have it.
+- **No queue:** the three steps look for their work in the database by status. A queue would bring nothing
+  here but a second place that has to agree with the first.
+
+### The template looks like the result
+
+- **What:** the plan asks for a mapping per partner. Selectors, which read values, don't fit writing. So
+  `ordrsp.yaml` shows the segments as they will be sent, with fields in braces.
+- **Why:** somebody who knows EDIFACT can read and change it at once. All mistakes, such as a wrong field name,
+  are found when the file is read, not only when an order needs that line.
+- **Partner B gets something else:** their own item numbers, no prices, and code 4 for a change where partner
+  A gets 30.
+
+### Checked before sending, in the form in which it is sent
+
+- **What:** the finished bytes are read back, and go through the same syntax and business rules as partners'
+  files. If anything is wrong, nothing is sent.
+
+### A file may reach the outbox twice, but never as two
+
+- **What:** if the service stops between the upload and saving SENT, the same file is uploaded again: same
+  name, same control reference. After a refusal, the corrected file gets a new reference.
+- **If their CONTRL is faster than our database:** the processor sees VALIDATED instead of SENT, and records
+  both steps.
+
+### What pydifact proves, and what it doesn't
+
+- **What:** the plan asks for a check with pydifact. It reads the file independently of our code, and the tests
+  compare every value. But its `validate()` is empty: it knows no rules for messages. Those are only checked by
+  our own validator, with the official D.96A tables.
+
+### Limits
+
+- A partner without `ordrsp.yaml` gets no order responses, and nothing is stored for them.
+- ORDCHG, with which a partner would react to our change, isn't supported.
+- The pretend ERP always changes the first line, to 80 percent. A real one decides line by line.

@@ -1,4 +1,4 @@
-"""Writes the JSON Schema of each canonical document, for whoever builds the receiving side.
+"""Writes the JSON Schema of each canonical document, for whoever builds the ERP's side.
 
 Run it with `make schemas`. A test fails if the files in docs/schemas are out of date.
 """
@@ -7,13 +7,13 @@ import json
 import sys
 from pathlib import Path
 
-from edi_mapping.models import DOCUMENTS
+from edi_mapping.models import DOCUMENTS, OrderResponse
 
 
 def schemas() -> dict[str, str]:
     """File name to content."""
     found = {}
-    for model in DOCUMENTS.values():
+    for model in (*DOCUMENTS.values(), OrderResponse):
         schema = {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             **model.model_json_schema(mode="serialization"),

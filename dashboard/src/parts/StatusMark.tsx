@@ -7,7 +7,7 @@ export function StatusMark({ status }: { status: Status }) {
 }
 
 export function kindOf(status: Status) {
-  if (status === "DELIVERED") return "good";
+  if (status === "DELIVERED" || status === "ACKNOWLEDGED") return "good";
   if (status === "REJECTED" || status === "DEAD" || status === "FAILED") return "bad";
-  return status === "DUPLICATE" ? "aside" : "moving";
+  return status === "DUPLICATE" || status === "MATCHED" ? "aside" : "moving";
 }

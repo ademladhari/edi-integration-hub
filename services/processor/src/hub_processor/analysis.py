@@ -4,38 +4,38 @@ Nothing here touches the database or the network, so every decision can be teste
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
 
 from edi_core import (
     AcknowledgementError,
     Directory,
     EdifactSyntaxError,
+    ErrorCode,
     Interchange,
     Issue,
     Message,
     RuleSettings,
     Segment,
     Severity,
+    Verdict,
     acknowledge,
     arrange,
     check_business_rules,
     parse,
     read_despatched_quantities,
     read_header,
+    read_verdict,
     reasons_to_reject,
     serialize,
     sound_part,
     validate,
 )
 from edi_mapping import Selector
-from hub_common.text import storable
 
 DOCUMENT_NUMBER = Selector.read("BGM 2")
 ORDER_REFERENCE = Selector.read("RFF[ON] 1.2")
-REFERENCE_FORMAT = "H{:08d}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,6 +124,22 @@ def judge(
     return findings, issues
 
 
+def verdict_of(finding: Finding, directory: Directory) -> Verdict | None:
+    """What an accepted CONTRL says about a file of ours. None for every other message."""
+    if finding.message is None or not finding.accepted or finding.message_type != "CONTRL":
+        return None
+    return read_verdict(finding.message, directory)
+
+
+def refuse_unknown_reference(finding: Finding, verdict: Verdict) -> Finding:
+    """A CONTRL about a file that we never sent."""
+    assert finding.message is not None
+    response = next(one for one in finding.message.body if one.tag == "UCI")
+    text = f"we sent this partner no file with the reference {verdict.reference!r}"
+    issue = Issue(ErrorCode.UNKNOWN_REFERENCE, text, response.position, "UCI", 1)
+    return replace(finding, accepted=False, issues=(*finding.issues, issue))
+
+
 def _is_about(issue: Issue, message: Message) -> bool:
     first = message.header.position.segment
     return first <= issue.position.segment < first + len(message.segments)
@@ -155,8 +171,9 @@ class Answer:
 
 def answer(
     file: ReadFile, issues: tuple[Issue, ...], directory: Directory, reference: str, now: datetime
-) -> Answer | str:
-    """The answer to a file, or the reason why there is none."""
+) -> Answer | str | None:
+    """The answer to a file, or the reason why there is none. None for a CONTRL: it is an answer
+    itself, so no answer is expected."""
     subject = file.interchange or file.header
     if subject is None:
         return "the file has no readable UNB, so nobody can be answered"
@@ -165,22 +182,6 @@ def answer(
     except AcknowledgementError as error:
         return str(error)
     if contrl is None:
-        return "CONTRL is never answered with CONTRL"
+        return None
     accepted = not any(issue.severity is Severity.ERROR for issue in issues)
     return Answer(serialize(contrl), accepted)
-
-
-def issue_as_json(issue: Issue) -> dict[str, Any]:
-    """What the dashboard needs to show the error and to find the place in the file."""
-    return {
-        "code": issue.code,
-        "message": storable(issue.message),
-        "severity": issue.severity,
-        "tag": issue.tag,
-        "segment": issue.position.segment,
-        "line": issue.position.line,
-        "offset": issue.position.offset,
-        "element": issue.element,
-        "component": issue.component,
-        "after": issue.after,
-    }

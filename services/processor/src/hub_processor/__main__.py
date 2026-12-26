@@ -22,8 +22,10 @@ class Settings(HubSettings):
 async def work(settings: Settings) -> None:
     sftp = SftpSettings()
     partners, _ = read_partners(settings.mappings)
-    results = (Status.VALIDATED, Status.REJECTED, Status.MAPPED, Status.FAILED)
-    metrics.prepare((partner.id for partner in partners), results)
+    names = [partner.id for partner in partners]
+    results = (Status.VALIDATED, Status.REJECTED, Status.MAPPED, Status.FAILED, Status.MATCHED)
+    metrics.prepare(names, results)
+    metrics.prepare_outbound(names, (Status.ACKNOWLEDGED, Status.REJECTED))
     engine, sessions = connect(settings.database_url)
     connection = await queues.connect(settings.broker_url)
     try:

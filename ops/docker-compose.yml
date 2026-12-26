@@ -54,6 +54,13 @@ services:
       <<: *hub-environment
       HUB_ERP_URL: http://erp-mock:8000
 
+  outbound: # sends the ERP's answers to orders back to the partners
+    <<: *hub
+    command: ["python", "-m", "hub_outbound"]
+    environment:
+      <<: *hub-environment
+      HUB_ERP_URL: http://erp-mock:8000
+
   api: # the dashboard and what is behind it
     <<: *hub
     command: ["uvicorn", "--factory", "hub_api.app:app", "--host", "0.0.0.0", "--no-access-log"]
@@ -161,7 +168,7 @@ services:
   alertmanager:
     <<: *defaults
     image: prom/alertmanager:v0.35.1
-    labels: {edi-hub.config: "3"} # raise this after a change in its settings, so that `make up` applies it
+    labels: {edi-hub.config: "4"} # raise this after a change in its settings, so that `make up` applies it
     ports: ["127.0.0.1:${ALERTMANAGER_PORT}:9093"]
     volumes:
       - alertmanager-data:/alertmanager

@@ -68,3 +68,42 @@ Correct the file, then reprocess the message.
 
 A mistake in `rules.yaml` also gives FAILED, but earlier: the file isn't checked at all, and the
 partner gets no answer until the rules are corrected and the message is reprocessed.
+
+# Order responses: from our JSON to EDIFACT
+
+A partner with a file `ordrsp.yaml` gets an ORDRSP for every order that the ERP has answered. The file is
+a template that looks like the result:
+
+```yaml
+segments:
+  - BGM+231+{number}+{decision|function}
+  - DTM+137:{issued|date}:102
+  - FTX+ACD+++{reason|text|optional}
+  - RFF+ON:{order_number}
+  - each: lines
+    segments:
+      - LIN+{number}+{decision|action}+{sku|products.csv}:EN
+      - QTY+113:{confirmed}:{unit|units.csv}
+  - UNS+S
+  - CNT+2:{lines|count}
+tables:
+  function: {accepted: 29, changed: 30, rejected: 27}
+  action: {accepted: 5, changed: 3, rejected: 7}
+```
+
+The names in braces are fields of [order_response](schemas/order_response.schema.json). `each:` repeats its
+segments for every entry of a list, and the names inside belong to that entry. The hub adds UNB, UNH, UNT
+and UNZ, and puts a `?` before special characters in the values. In the template itself, write `?+` for a
+plus sign that is text.
+
+| After the name | Effect |
+| --- | --- |
+| `date` | a date, written as CCYYMMDD |
+| `count` | how many entries the list has |
+| `text` | a long text, split into up to five parts of 70 characters |
+| `optional` | without a value, the whole segment is left out. Otherwise a missing value is an error |
+| `name` | replaces our word with the partner's code, from a table under `tables:` |
+| `file.csv` | the same table that `lookup` uses for their messages, read from right to left |
+
+The result is checked with the same rules that partners have to follow. If it isn't valid, the message is
+FAILED and nothing is sent. Correct the template, then reprocess.

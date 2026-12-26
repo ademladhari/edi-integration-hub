@@ -15,7 +15,7 @@ from typing import Any
 import yaml
 
 SOURCE_SHA256 = "1f94c7663a48bbc99d48e93bab16ed2ee127fda73682e6f4c80363256cbcdcd2"
-MESSAGES = ("DESADV", "INVOIC", "ORDERS")
+MESSAGES = ("DESADV", "INVOIC", "ORDERS", "ORDRSP")
 
 RULE = re.compile(r"^─{20,}$", re.MULTILINE)
 STATUS = r"([MC])(?: +((?:an|a|n)(?:\.\.)?\d+))?"
@@ -338,6 +338,8 @@ def read_message(text: str, name: str) -> Spec:
             )
             for _ in range(line.count("┘") + line.count("┴")):
                 open_lists.pop()
+            if match[2] == "UNT":
+                break  # ORDRSP has notes after its table, and some start like a row
         elif re.match(r"^\d{4}", line):
             raise SourceError(f"unexpected line in the {name} segment table: {line!r}")
     if len(open_lists) != 1:

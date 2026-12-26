@@ -1,4 +1,5 @@
-"""Builds the CONTRL message that tells a partner whether their file was accepted.
+"""Builds the CONTRL message that tells a partner whether their file was accepted, and reads the
+ones that partners send about ours.
 
 CONTRL reports at the level where a problem lies: UCI answers for the interchange, UCF for a
 functional group and UCM for a message. Below UCM, UCS points at a segment and UCD at a value.
@@ -9,7 +10,7 @@ and 4.1), read on 2026-12-25. The structure itself is in specs/syntax3/CONTRL.ya
 """
 
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import groupby
 
@@ -29,6 +30,7 @@ from edi_core.validator import validate
 
 ACCEPTED = "7"  # 0083: this level acknowledged, the next one too if not explicitly rejected
 REJECTED = "4"  # 0083: this level and all lower levels rejected
+REFUSALS = ("3", "4", "6")  # 0083: every action that rejects something
 SERVICE_TAGS = ("UNA", "UNB", "UNZ", "UNG", "UNE", "UNH", "UNT")
 TEST_INDICATOR = 11  # element of UNB
 MAX_SEGMENTS, MAX_VALUES = 999, 99  # how many UCS per message and UCD per segment fit
@@ -68,7 +70,7 @@ def acknowledge(
         service_chars=ServiceChars(),
         has_una=False,
         charset=charset,
-        header=_answer_header(header, charset, reference, now),
+        header=reply_header(header, charset, reference, now),
         content=(
             Message(
                 Segment.build("UNH", "1", ("CONTRL", "D", "3", "UN")),
@@ -84,6 +86,42 @@ def acknowledge(
         problem = next((issue for issue in problems if issue.tag == "UCI"), problems[0])
         raise AcknowledgementError(f"no valid CONTRL is possible: {problem.message}")
     return answer
+
+
+@dataclass(frozen=True, slots=True)
+class Verdict:
+    """What a partner's CONTRL says about a file that we sent."""
+
+    reference: str
+    """The control reference of our file."""
+    accepted: bool
+    reasons: tuple[str, ...]
+    """The errors they name, in words."""
+
+
+def read_verdict(message: Message, directory: Directory) -> Verdict:
+    """Read a CONTRL message that `validate` accepts."""
+    responses = [segment for segment in message.body if segment.tag in ("UCI", "UCF", "UCM")]
+    interchange = responses[0]
+    # The action follows the identity: reference, sender and recipient, or reference and type.
+    actions = [segment.value(3 if segment.tag == "UCM" else 4) for segment in responses]
+    names = directory.codes["0085"]
+    reasons = []
+    segment_number = ""
+    for segment in message.body:
+        if segment.tag == "UCS":
+            segment_number, code, place = segment.value(1), segment.value(2), ""
+        elif segment.tag == "UCD":
+            code, place = segment.value(1), f", element {segment.value(2)}"
+        else:
+            code, place = segment.value(4 if segment.tag == "UCM" else 5), ""
+            segment_number = ""
+        if code:
+            where = f" (segment {segment_number}{place})" if segment_number else ""
+            reasons.append(f"{names.get(code, f'error {code}')}{where}")
+    return Verdict(
+        interchange.value(1), not any(action in REFUSALS for action in actions), tuple(reasons)
+    )
 
 
 def reasons_to_reject(
@@ -123,7 +161,7 @@ def sound_part(
     return replace(interchange, content=sound) if sound else None
 
 
-def _answer_header(header: Segment, charset: str, reference: str, now: datetime) -> Segment:
+def reply_header(header: Segment, charset: str, reference: str, now: datetime) -> Segment:
     """UNB with sender and recipient swapped. An answer to a test is a test as well."""
     elements: list[str | tuple[str, ...]] = [
         (charset, "3"),

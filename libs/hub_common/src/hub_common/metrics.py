@@ -14,12 +14,17 @@ from sqlalchemy.orm import Session
 
 from hub_common.models import Message
 
-KNOWN_TYPES = ("ORDERS", "DESADV", "INVOIC")
+KNOWN_TYPES = ("ORDERS", "DESADV", "INVOIC", "CONTRL")
 
 MESSAGES = Counter(
     "hub_messages_total",
-    "Messages that reached a status. The type is unknown until the file is checked",
+    "Messages from partners that reached a status. The type is unknown until the file is checked",
     ["partner", "type", "status"],
+)
+OUTBOUND = Counter(
+    "hub_outbound_messages_total",
+    "Messages from us to partners that reached a status",
+    ["partner", "status"],
 )
 STAGE = Histogram(
     "hub_stage_seconds",
@@ -59,6 +64,13 @@ def prepare(partners: Iterable[str], statuses: Iterable[str]) -> None:
                 MESSAGES.labels(partner, message_type, status)
 
 
+def prepare_outbound(partners: Iterable[str], statuses: Iterable[str]) -> None:
+    statuses = tuple(statuses)
+    for partner in partners:
+        for status in statuses:
+            OUTBOUND.labels(partner, status)
+
+
 def count_when_committed(session: AsyncSession, message: Message, status: str) -> None:
     session.sync_session.info.setdefault(_PENDING, []).append((message, status))
 
@@ -67,6 +79,9 @@ def count_when_committed(session: AsyncSession, message: Message, status: str) -
 def _count(session: Session) -> None:
     for message, status in session.info.pop(_PENDING, ()):
         # From the plain values: this is no moment to load something from the database.
+        if message.__dict__.get("direction") == "out":
+            OUTBOUND.labels(message.partner_id, status).inc()
+            continue
         message_type = message.__dict__.get("message_type") or ""
         MESSAGES.labels(message.partner_id, type_label(message_type), status).inc()
 

@@ -4,8 +4,8 @@
     uv run python tools/stack/traffic.py --minutes 20 --broken 0.5
 
 Every trade is an order, and a little later its despatch advice and its invoice. Some files are
-broken and some come twice. Meanwhile the pretend ERP fails now and then, and refuses one order for
-good, so there is one message to resend at the end.
+broken and some come twice. The partners confirm our order responses. Meanwhile the pretend ERP
+fails now and then, and refuses one order for good, so there is one message to resend at the end.
 """
 
 import argparse
@@ -20,6 +20,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 
+from confirm import confirm
+from edi_core import load_directory
 from keys import ROOT, read_env
 from send import log_in, upload, with_new_reference
 
@@ -87,6 +89,7 @@ async def run(minutes: float, rate: float, broken: float, calm: bool) -> None:
         refused = f"PO-2026-1001-{name}-1"
         before = switch_erp(env["ERP_PORT"], {"failure_rate": 0.1, "refuse_numbers": [refused]})
     port, sent, trade = int(env["SFTP_PORT"]), 0, 0
+    directory = load_directory(ROOT / "specs")
     start = time.monotonic()
     try:
         async with log_in("partner-a", port) as a, log_in("partner-b", port) as b:
@@ -99,9 +102,12 @@ async def run(minutes: float, rate: float, broken: float, calm: bool) -> None:
                     await upload(accounts[file.partner], file.name, file.data)
                     sent += 1
                 trade += 1
+                for account in accounts.values():
+                    await confirm(account, directory)
                 await asyncio.sleep(max(0, start + trade / rate - time.monotonic()))
-        if before is not None:
             await asyncio.sleep(10)  # the last messages should still meet the unreliable ERP
+            for account in accounts.values():
+                await confirm(account, directory)
     finally:
         if before is not None:
             switch_erp(env["ERP_PORT"], before)

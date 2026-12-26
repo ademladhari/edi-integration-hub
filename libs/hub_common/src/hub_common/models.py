@@ -28,7 +28,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 STATUSES = (
     *("RECEIVED", "DUPLICATE", "REJECTED", "VALIDATED"),
-    *("FAILED", "MAPPED", "DELIVERED", "DEAD"),
+    *("FAILED", "MAPPED", "DELIVERED", "DEAD", "MATCHED"),
+    *("CREATED", "SENT", "ACKNOWLEDGED"),
 )
 
 
@@ -120,6 +121,7 @@ class Message(Base):
         Index(None, "partner_id", "order_number"),
         Index(None, "document_number"),
         Index(None, "despatched_orders", postgresql_using="gin"),
+        Index(None, "answers"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -136,10 +138,13 @@ class Message(Base):
     """The order that this message is or belongs to."""
     despatched_orders: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     """Every order that a despatch advice takes goods from. Its lines may name different ones."""
+    answers: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id"))
+    """The message that this one answers: a response its order, a partner's CONTRL our response."""
     status: Mapped[str]
     issues: Mapped[list[dict[str, Any]]] = mapped_column(server_default=text("'[]'"))
     document: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
-    """The JSON for the ERP. JSON and not JSONB, which would put the fields in another order."""
+    """The JSON for the ERP, or from the ERP if we send the message. JSON and not JSONB, which
+    would put the fields in another order."""
     version: Mapped[int] = mapped_column()
     """Goes up with every change, so that two services can't overwrite each other."""
     created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)

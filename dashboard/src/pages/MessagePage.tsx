@@ -7,7 +7,7 @@ import { Track } from "../parts/Track";
 import { href } from "../router";
 import { usePolling } from "../usePolling";
 
-const FINAL = ["DELIVERED", "REJECTED", "DUPLICATE"];
+const FINAL = ["DELIVERED", "REJECTED", "DUPLICATE", "MATCHED", "ACKNOWLEDGED"];
 
 export function MessagePage({ id }: { id: string }) {
   const [slow, setSlow] = useState(false);
@@ -20,10 +20,13 @@ export function MessagePage({ id }: { id: string }) {
     },
     slow ? 30 : 2,
   );
-  const content = usePolling(`content ${id}`, () => api.content(id), 3600);
+  // A message from us gets its file a little later, and perhaps a new one after a correction.
+  const version = message && `${message.file.control_reference} ${message.file.size}`;
+  const content = usePolling(`content ${id} ${version}`, () => api.content(id), 3600);
 
   if (!message) return error ? <p className="reason">{error}</p> : null;
   const errors = message.issues.filter((issue) => issue.severity === "error");
+  const ours = message.direction === "out";
 
   return (
     <>
@@ -34,8 +37,9 @@ export function MessagePage({ id }: { id: string }) {
         {typeName(message.message_type)} {message.document_number}
       </h1>
       <p className="facts">
-        From <a href={href("messages", { partner: message.partner_id })}>{message.partner_id}</a>, in
-        the file {message.file.source_name}
+        {ours ? "To" : "From"}{" "}
+        <a href={href("messages", { partner: message.partner_id })}>{message.partner_id}</a>, in the file{" "}
+        {message.file.source_name}
         {message.order_number && message.order_number !== message.document_number && (
           <>
             , for order{" "}
@@ -43,12 +47,26 @@ export function MessagePage({ id }: { id: string }) {
           </>
         )}
       </p>
-      <Track status={message.status} events={message.events} />
+      {message.related.length > 0 && (
+        <p className="facts">
+          Belongs to{" "}
+          {message.related.map((other, i) => (
+            <span key={other.id}>
+              {i > 0 && ", "}
+              <a href={href(`messages/${other.id}`)}>
+                {typeName(other.message_type)} {other.document_number}
+              </a>{" "}
+              ({STATUSES[other.status].toLowerCase()})
+            </span>
+          ))}
+        </p>
+      )}
+      <Track message={message} />
       <Situation message={message} onChange={reload} />
 
       <div className="side-by-side">
         <section aria-labelledby="original">
-          <h2 id="original">What the partner sent</h2>
+          <h2 id="original">{ours ? "What the partner gets" : "What the partner sent"}</h2>
           {errors.length > 1 && (
             <ul className="jump">
               {errors.map((issue, i) => (
@@ -71,12 +89,14 @@ export function MessagePage({ id }: { id: string }) {
           )}
           {content.data && <RawFile content={content.data} issues={message.issues} />}
           {content.error && <p className="reason">{content.error}</p>}
-          <p>
-            <a href={`/api/messages/${id}/file`}>Download the file</a>
-          </p>
+          {message.file.size > 0 && (
+            <p>
+              <a href={`/api/messages/${id}/file`}>Download the file</a>
+            </p>
+          )}
         </section>
         <section aria-labelledby="json">
-          <h2 id="json">What the ERP gets</h2>
+          <h2 id="json">{ours ? "What the ERP answered" : "What the ERP gets"}</h2>
           {message.document ? (
             <pre className="json">{JSON.stringify(message.document, null, 2)}</pre>
           ) : (
@@ -118,7 +138,7 @@ export function MessagePage({ id }: { id: string }) {
             </>
           )}
         </section>
-        <section aria-labelledby="answer">
+        <section aria-labelledby="answer" hidden={ours || message.message_type === "CONTRL"}>
           <h2 id="answer">Our answer to the partner</h2>
           {message.acknowledgement ? (
             <>
@@ -144,6 +164,7 @@ export function MessagePage({ id }: { id: string }) {
 }
 
 function noDocument(message: MessageDetail) {
+  if (message.message_type === "CONTRL") return "It only says whether the partner took our message.";
   switch (message.status) {
     case "REJECTED":
       return "The message has errors, so it goes no further.";
@@ -161,10 +182,47 @@ function noDocument(message: MessageDetail) {
 /** It failed right after it came in, because the partner's rules can't be read. */
 const wasNeverChecked = (message: MessageDetail) => message.events.at(-1)?.from_status === "RECEIVED";
 
+/** What there is to say about a message of ours, and what can be done about it. */
+function OurSituation({ message, onChange }: { message: MessageDetail; onChange: () => void }) {
+  const { error, reasons } = message.events.at(-1)?.detail ?? {};
+  switch (message.status) {
+    case "SENT":
+      return (
+        <div className="situation">
+          <p>In the partner's outbox. They haven't confirmed it yet.</p>
+          <ActionButton label="Send again" run={() => api.resend([message.id])} onDone={onChange} />
+        </div>
+      );
+    case "REJECTED":
+      return (
+        <div className="situation bad">
+          <p>
+            The partner refused this message. Correct our template for them, then reprocess.{" "}
+            {Array.isArray(reasons) && reasons.length > 0 && <code>{reasons.join(", ")}</code>}
+          </p>
+          <ActionButton label="Reprocess" run={() => api.reprocess([message.id])} onDone={onChange} />
+        </div>
+      );
+    case "FAILED":
+      return (
+        <div className="situation bad">
+          <p>
+            We couldn't make a valid file, so nothing was sent. Correct our template for this partner, then
+            reprocess. {typeof error === "string" && <code>{error}</code>}
+          </p>
+          <ActionButton label="Reprocess" run={() => api.reprocess([message.id])} onDone={onChange} />
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
 /** Why a message stopped, and what can be done about it. */
 function Situation({ message, onChange }: { message: MessageDetail; onChange: () => void }) {
   const reason = message.events.at(-1)?.detail.error;
 
+  if (message.direction === "out") return <OurSituation message={message} onChange={onChange} />;
   if (message.status === "DUPLICATE") {
     return (
       <p className="situation">
