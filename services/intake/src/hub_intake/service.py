@@ -9,12 +9,13 @@ again. The file's name and time then tell apart "the same file, not finished yet
 import asyncio
 import hashlib
 import logging
+from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from uuid import UUID, uuid4
 
 from aio_pika.abc import AbstractChannel
-from prometheus_client import Counter
+from prometheus_client import Counter, Gauge
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,13 +26,50 @@ from hub_common.archive import Archive
 from hub_common.db import Sessions
 from hub_common.lifecycle import Status, change_status, record_received
 from hub_common.models import Interchange, Message
+from hub_common.partners import PartnerFolder
 from hub_common.sftp import OpenAccount, PartnerFiles, RemoteFile
 from hub_common.text import storable
 
 SERVICE = "intake"
-FILES = Counter("hub_files_received_total", "Files collected from partners", ["partner", "result"])
+POLLS = Counter(
+    "hub_sftp_polls_total",
+    "Looks into a partner's inbox. Failed ones include partners whose partner.yaml is broken",
+    ["partner", "result"],
+)
+SILENCE_LIMIT = Gauge(
+    "hub_partner_silence_limit_seconds",
+    "How long a partner may send nothing, from silent_after_hours in partner.yaml",
+    ["partner"],
+)
+DISK_SIZE = Gauge("hub_archive_disk_size_bytes", "Size of the disk that holds the archive")
+DISK_FREE = Gauge("hub_archive_disk_free_bytes", "Free space on the disk that holds the archive")
 
 log = logging.getLogger(__name__)
+
+
+_with_limit: set[str] = set()
+
+
+def report_partners(partners: list[PartnerFolder], broken: Collection[str]) -> None:
+    """Metrics about the partner folders, as they are now."""
+    limits = {p.id: p.silent_after_hours for p in partners if p.active and p.silent_after_hours}
+    for name, hours in limits.items():
+        SILENCE_LIMIT.labels(name).set(hours * 3600)
+    # Not clear() and then set: Prometheus may ask at any moment, also between the two.
+    for name in _with_limit - limits.keys():
+        SILENCE_LIMIT.remove(name)
+    _with_limit.clear()
+    _with_limit.update(limits)
+    for partner in partners:
+        POLLS.labels(partner.id, "failed")  # starts at 0, so the first failure is an increase
+    for name in broken:
+        POLLS.labels(name, "failed").inc()  # nobody collects their files
+
+
+def report_disk(archive: Archive) -> None:
+    size, free = archive.space()
+    DISK_SIZE.set(size)
+    DISK_FREE.set(free)
 
 
 class Intake:
@@ -65,7 +103,9 @@ class Intake:
                         log.exception("%s: %r failed, it stays in the inbox", partner, file.name)
         except Exception as error:
             log.warning("%s: can't read the inbox: %r", partner, error)
+            POLLS.labels(partner, "failed").inc()
             return False
+        POLLS.labels(partner, "ok").inc()
         return True
 
     async def collect(self, partner: str, files: PartnerFiles, file: RemoteFile) -> None:
@@ -87,8 +127,6 @@ class Intake:
         async with self._sessions.begin() as session:
             row = await session.get_one(Interchange, interchange.id)
             row.collected_at = datetime.now(UTC)
-        result = "duplicate" if interchange.duplicate_of else "received"
-        FILES.labels(partner, result).inc()
         log.info("%s: %r is %s as %s", partner, file.name, message.status, interchange.id)
 
     async def _record(

@@ -20,6 +20,8 @@ class PartnerFolder:
     name: str
     active: bool
     path: Path
+    silent_after_hours: float | None = None
+    """How long this partner may send nothing before an alert says so. None: forever."""
 
 
 def read_partners(mappings: Path) -> tuple[list[PartnerFolder], dict[str, str]]:
@@ -48,7 +50,12 @@ def _read_partner(file: Path) -> PartnerFolder:
     active = content.get("active", True)
     if not isinstance(active, bool):
         raise ValueError(f"active must be true or false, not {active!r}")
-    return PartnerFolder(file.parent.name, name, active, file.parent)
+    hours = content.get("silent_after_hours")
+    if hours is not None and (
+        isinstance(hours, bool) or not isinstance(hours, int | float) or not hours > 0
+    ):
+        raise ValueError(f"silent_after_hours must be a number above 0, not {hours!r}")
+    return PartnerFolder(file.parent.name, name, active, file.parent, hours)
 
 
 async def save_partners(

@@ -2,6 +2,7 @@
 
 import hashlib
 import shutil
+import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,7 +19,7 @@ from hub_api.app import create_app
 from hub_api.settings import ApiSettings
 from hub_common import queues
 from hub_common.archive import Archive
-from hub_common.db import Sessions
+from hub_common.db import Sessions, connect
 from hub_common.lifecycle import Status, change_status, record_received
 from hub_common.models import DeliveryAttempt, Interchange, Message, Partner
 from hub_common.settings import HubSettings
@@ -390,8 +391,33 @@ async def test_alerts(hub: Hub, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -
 
 
 async def test_health_and_metrics(hub: Hub, visitor: httpx.AsyncClient) -> None:
+    before = time.time()
     await hub.kill(await hub.order())
     assert (await visitor.get("/health")).json() == {"status": "ok"}
-    text = (await visitor.get("/metrics")).text
-    (line,) = [x for x in text.splitlines() if x.startswith('hub_open_messages{status="DEAD"}')]
-    assert float(line.split()[-1]) >= 1
+    found = samples(await visitor.get("/metrics"))
+    assert found[f'hub_open_messages{{partner="{hub.partner}",status="DEAD"}}'] == 1
+    assert found[f'hub_open_messages{{partner="{hub.partner}",status="FAILED"}}'] == 0
+    last = found[f'hub_partner_last_message_timestamp_seconds{{partner="{hub.partner}"}}']
+    assert before - 5 < last < time.time() + 5
+    assert found["hub_database_up"] == 1
+
+
+async def test_without_a_database_the_metrics_say_so(
+    app: FastAPI, visitor: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Numbers from before the trouble would look like the truth."""
+    services = app.state.services
+    engine, away = connect("postgresql+asyncpg://nobody:none@127.0.0.1:1/none")
+    monkeypatch.setattr(app.state, "services", type(services)(
+        away, services.archive, services.directory, services.actions, services.alertmanager
+    ))  # fmt: skip
+    found = samples(await visitor.get("/metrics"))
+    assert found["hub_database_up"] == 0
+    assert not [name for name in found if name.startswith(("hub_open", "hub_partner"))]
+    await engine.dispose()
+
+
+def samples(response: httpx.Response) -> dict[str, float]:
+    assert response.status_code == 200
+    lines = [line for line in response.text.splitlines() if not line.startswith("#")]
+    return {name: float(value) for name, value in (line.rsplit(" ", 1) for line in lines)}

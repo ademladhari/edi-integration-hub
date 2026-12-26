@@ -646,3 +646,44 @@ before it.
 - **The same order in a new interchange** reaches the ERP twice. Only identical files count as
   duplicates, as the plan says.
 - **The sender in UNB** isn't compared with the SFTP account that the file came from.
+
+## Step 16 – Metrics and Grafana dashboards
+
+### Messages are counted where their status changes
+
+- **What:** `hub_common.lifecycle` counts every change in one metric, `hub_messages_total`, with the
+  partner, the type and the status. It counts after the commit, never before.
+- **Why:** the services had a counter each, and each could forget a case. Now none can.
+- **Removed:** `hub_messages_processed_total`, `hub_dead_messages_total` and `hub_files_received_total`.
+
+### Partners can't create new metrics
+
+- **What:** the type is ORDERS, DESADV, INVOIC, `other` or `unknown`, and nothing else.
+- **Why:** it comes out of the partner's file. Every new value would become a time series of its own,
+  which Prometheus keeps in memory. A bad file could fill it.
+
+### Counters start at 0
+
+- **What:** each service creates its counters for all known partners when it starts.
+- **Why:** Prometheus can't see an increase if the first value it reads is already 5.
+- **Limit:** for a partner added while the services run, the first few messages may be missing.
+
+### The end-to-end time leaves out rescued messages
+
+- **What:** a message that was DEAD or FAILED on its way isn't timed.
+- **Why:** its time says how long people took. One resend after a weekend would hide how fast the hub is.
+- **Limit:** the clock starts when intake takes the file. The wait in the inbox, up to two seconds
+  if intake runs, isn't in it.
+
+### What only the database knows comes from the API
+
+- **What:** open messages and each partner's last message are read from the database at every scrape.
+- **Why:** a counter starts again after a restart, and these must not.
+- **If the database is down,** the API still answers, with `hub_database_up 0` and without those numbers.
+  Old numbers would look like the truth.
+
+### A dashboard is changed in its file
+
+- **What:** Grafana reads `ops/grafana/dashboards/*.json` and refuses to save changes from the browser.
+  A test compares what it shows with the files.
+- **How to change one:** edit it in the browser, copy its JSON from there, and paste it into the file.

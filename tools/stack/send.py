@@ -11,6 +11,8 @@ import argparse
 import asyncio
 import re
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -31,13 +33,12 @@ def with_new_reference(data: bytes, reference: str) -> bytes:
     return re.sub(rb"(UNZ\+[^+']*\+)" + re.escape(old), rb"\g<1>" + new, data)
 
 
-async def send(partner: str, files: list[Path], new: bool) -> None:
-    env = read_env(ROOT / ".env")
-    start = datetime.now()
+@asynccontextmanager
+async def log_in(partner: str, port: int) -> AsyncIterator[asyncssh.SFTPClient]:
     async with (
         asyncssh.connect(
             "127.0.0.1",
-            int(env["SFTP_PORT"]),
+            port,
             username=partner,
             client_keys=[str(ROOT / "keys" / partner)],
             known_hosts=str(ROOT / "keys" / "known_hosts"),
@@ -46,14 +47,26 @@ async def send(partner: str, files: list[Path], new: bool) -> None:
         ) as connection,
         connection.start_sftp_client() as sftp,
     ):
+        yield sftp
+
+
+async def upload(sftp: asyncssh.SFTPClient, name: str, data: bytes) -> None:
+    """Under a temporary name first, so the hub never reads half a file."""
+    async with sftp.open(f"/inbox/{name}.tmp", "wb") as remote:
+        await remote.write(data)
+    await sftp.posix_rename(f"/inbox/{name}.tmp", f"/inbox/{name}")
+
+
+async def send(partner: str, files: list[Path], new: bool) -> None:
+    env = read_env(ROOT / ".env")
+    start = datetime.now()
+    async with log_in(partner, int(env["SFTP_PORT"])) as sftp:
         for number, path in enumerate(files):
             data = path.read_bytes()
             if new:
                 data = with_new_reference(data, f"{start:%y%m%d%H%M%S}{number:02d}")
             name = f"{path.stem}-{start:%H%M%S}.edi"
-            async with sftp.open(f"/inbox/{name}.tmp", "wb") as remote:
-                await remote.write(data)
-            await sftp.posix_rename(f"/inbox/{name}.tmp", f"/inbox/{name}")
+            await upload(sftp, name, data)
             print(f"sent as {partner}: {name}")
     print(f"See it at http://localhost:{env['API_PORT']}")
 

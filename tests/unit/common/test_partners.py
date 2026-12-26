@@ -14,7 +14,7 @@ def folder(root: Path, name: str, text: str) -> None:
 
 
 def test_every_folder_with_a_partner_yaml_is_a_partner(tmp_path: Path) -> None:
-    folder(tmp_path, "a", "name: Example A\n")
+    folder(tmp_path, "a", "name: Example A\nsilent_after_hours: 0.5\n")
     folder(tmp_path, "b", "name: Example B\nactive: false\n")
     (tmp_path / "partners" / "notes").mkdir()
     partners, broken = read_partners(tmp_path)
@@ -22,6 +22,7 @@ def test_every_folder_with_a_partner_yaml_is_a_partner(tmp_path: Path) -> None:
         ("a", "Example A", True),
         ("b", "Example B", False),
     ]
+    assert [partner.silent_after_hours for partner in partners] == [0.5, None]
     assert broken == {}
 
 
@@ -34,6 +35,10 @@ def test_every_folder_with_a_partner_yaml_is_a_partner(tmp_path: Path) -> None:
         pytest.param("name: 123\n", "must hold a name", id="name-is-a-number"),
         pytest.param("- name\n", "must hold a name", id="a-list"),
         pytest.param("name: X\nactive: maybe\n", "active must be true or false", id="active"),
+        pytest.param("name: X\nsilent_after_hours: 0\n", "a number above 0", id="no-hours"),
+        pytest.param("name: X\nsilent_after_hours: day\n", "a number above 0", id="hours-text"),
+        pytest.param("name: X\nsilent_after_hours: true\n", "a number above 0", id="hours-true"),
+        pytest.param("name: X\nsilent_after_hours: .nan\n", "a number above 0", id="hours-nan"),
         pytest.param("name: [\n", "not valid YAML", id="not-yaml"),
         pytest.param("name: M\xfcller\n", "not valid YAML", id="not-utf-8"),
     ],

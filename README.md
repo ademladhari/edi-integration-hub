@@ -5,7 +5,7 @@ from trading partners over SFTP, validates them, converts them to JSON for an ER
 acknowledgements back, and recovers from failures.
 
 **Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
-dashboard to follow it. Monitoring, load tests and failure tests come next.
+dashboard to follow it and Grafana to watch it. Load tests and failure tests come next.
 [PLAN.md](PLAN.md) has the full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.
@@ -133,6 +133,17 @@ To act as the partner by hand, use [FileZilla](https://filezilla-project.org/):
    `keys` folder, which is never committed.
 4. Drop an `.edi` file into `inbox`. Within two seconds it moves to `inbox/processed`, and the
    acknowledgement appears in `outbox`.
+
+## Watch it work
+
+```
+make demo-traffic              # two minutes of orders, despatch advices and invoices
+```
+
+Then open Grafana at <http://localhost:3001>. It has three dashboards: Overview (is it working, and is
+it fast enough?), Partners (who sends what, and who has problems?) and Queues (is work piling up?).
+The traffic holds some broken files, some duplicates, and one order that the ERP refuses. That one ends
+as Dead, and you can resend it from the hub's own dashboard.
 
 [How to connect a new partner](docs/partner-onboarding.md) and [how mappings work](docs/mapping.md)
 have pages of their own.

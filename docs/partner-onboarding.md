@@ -30,7 +30,10 @@ control reference counts as a duplicate: it is recorded, but not processed again
 
    ```yaml
    name: Example Trading GmbH
+   silent_after_hours: 24 # optional: raise an alert if they send nothing for this long
    ```
+
+   Choose the hours so that a normal weekend doesn't raise an alert.
 
 3. Write one mapping file per message type they send, in the same folder: see [mapping.md](mapping.md).
 

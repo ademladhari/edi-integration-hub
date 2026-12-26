@@ -1,6 +1,7 @@
 """The API behind the dashboard, also usable by scripts. Its own documentation is at /docs."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, Gauge, generate_latest
 from pydantic import AwareDatetime, BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from edi_core import Directory, load_directory
 from hub_api import auth, queries
@@ -27,7 +29,16 @@ from hub_common.lifecycle import Status
 from hub_common.models import Interchange, Message
 from hub_common.worker import configure_logging
 
-OPEN = Gauge("hub_open_messages", "Messages in a status that isn't an end", ["status"])
+OPEN = Gauge("hub_open_messages", "Messages in a status that isn't an end", ["partner", "status"])
+LAST_MESSAGE = Gauge(
+    "hub_partner_last_message_timestamp_seconds",
+    "When a partner last sent something. If never: when the hub got to know them",
+    ["partner"],
+)
+DATABASE_UP = Gauge("hub_database_up", "Whether the API reaches the database: 1 or 0")
+
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,9 +207,24 @@ async def health(services: Needs) -> dict[str, str]:
 
 @technical.get("/metrics", include_in_schema=False)
 async def metrics(services: Needs) -> Response:
-    async with services.sessions() as session:
-        for status, count in (await queries.open_messages(session)).items():
-            OPEN.labels(status).set(count)
+    """Always answers. Without a database, it says so and leaves out what it can't know."""
+    waiting: dict[tuple[str, str], int] = {}
+    last: dict[str, datetime] = {}
+    try:
+        async with asyncio.timeout(5), services.sessions() as session:
+            waiting = await queries.open_messages(session)
+            last = await queries.last_messages(session)
+    except (SQLAlchemyError, OSError, TimeoutError):
+        log.warning("no metrics from the database", exc_info=True)
+        DATABASE_UP.set(0)
+    else:
+        DATABASE_UP.set(1)
+    OPEN.clear()
+    for (partner, status), count in waiting.items():
+        OPEN.labels(partner, status).set(count)
+    LAST_MESSAGE.clear()
+    for partner, at in last.items():
+        LAST_MESSAGE.labels(partner).set(at.timestamp())
     return Response(generate_latest(REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
 

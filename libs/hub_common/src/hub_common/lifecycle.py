@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hub_common.metrics import count_when_committed
 from hub_common.models import Message, MessageEvent
 
 
@@ -58,6 +59,7 @@ def record_received(session: AsyncSession, message: Message, service: str) -> No
     message.status = Status.RECEIVED
     session.add(message)
     session.add(MessageEvent(message_id=message.id, to_status=Status.RECEIVED, service=service))
+    count_when_committed(session, message, Status.RECEIVED)
 
 
 def change_status(
@@ -85,3 +87,4 @@ def change_status(
             detail=detail or {},
         )
     )
+    count_when_committed(session, message, new)

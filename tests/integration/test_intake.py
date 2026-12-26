@@ -7,15 +7,17 @@ from uuid import uuid4
 
 import pytest
 from aio_pika.abc import AbstractChannel
+from prometheus_client import REGISTRY
 from sqlalchemy import func, select
 
 from hub_common import queues
 from hub_common.archive import Archive
 from hub_common.db import Sessions
 from hub_common.models import Interchange, Message, Partner
+from hub_common.partners import PartnerFolder
 from hub_common.settings import HubSettings
 from hub_common.sftp import PartnerFiles, open_account
-from hub_intake.service import Intake
+from hub_intake.service import Intake, report_disk, report_partners
 from tests.integration.conftest import Crash, SftpServer, crash_instead, drain
 
 ORDER = Path(__file__).parents[1] / "samples" / "valid" / "messages" / "orders.edi"
@@ -166,6 +168,41 @@ async def test_one_unreachable_partner_does_not_stop_the_others(setup: Setup) ->
     assert await setup.intake.poll(["partner-without-account", setup.partner])
     assert await setup.statuses() == {"RECEIVED": 1}
     assert not await setup.intake.poll(["partner-without-account"])
+    assert (polls(setup.partner, "ok"), polls(setup.partner, "failed")) == (1, None)
+    assert (polls("partner-without-account", "ok"), polls("partner-without-account", "failed")) == (
+        None,
+        2,
+    )
+
+
+def polls(partner: str, result: str) -> float | None:
+    labels = {"partner": partner, "result": result}
+    return REGISTRY.get_sample_value("hub_sftp_polls_total", labels)
+
+
+def test_the_limit_for_silence_follows_the_partner_folders() -> None:
+    def limits() -> dict[str, float]:
+        found = [m for m in REGISTRY.collect() if m.name == "hub_partner_silence_limit_seconds"]
+        return {sample.labels["partner"]: sample.value for sample in found[0].samples}
+
+    def partner(name: str, active: bool, hours: float | None) -> PartnerFolder:
+        return PartnerFolder(name, name, active, Path(), hours)
+
+    folders = [partner("a", True, 24), partner("b", False, 24), partner("c", True, None)]
+    report_partners(folders, {"broken": "partner.yaml: it must hold a name"})
+    assert limits() == {"a": 86400}
+    assert polls("broken", "failed") == 1
+    report_partners([], {})
+    assert limits() == {}
+
+
+def test_the_space_for_the_archive_is_reported(tmp_path: Path) -> None:
+    report_disk(Archive(tmp_path))
+    size = REGISTRY.get_sample_value("hub_archive_disk_size_bytes")
+    free = REGISTRY.get_sample_value("hub_archive_disk_free_bytes")
+    assert size is not None
+    assert free is not None
+    assert 0 < free < size
 
 
 # --- Crashes --------------------------------------------------------------------------------

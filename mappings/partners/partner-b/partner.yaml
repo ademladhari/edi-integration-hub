@@ -1,1 +1,2 @@
 name: Nordhandel AG
+silent_after_hours: 72 # nothing comes on weekends

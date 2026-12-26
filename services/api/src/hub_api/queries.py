@@ -221,12 +221,26 @@ async def partner_health(session: AsyncSession, since: datetime) -> list[Partner
     ]
 
 
-async def open_messages(session: AsyncSession) -> dict[str, int]:
-    """How many messages are in each status that isn't an end. For the metrics."""
+async def open_messages(session: AsyncSession) -> dict[tuple[str, str], int]:
+    """How many messages of each partner are in each status that isn't an end. For the metrics."""
     waiting = (Status.RECEIVED, Status.VALIDATED, Status.FAILED, Status.MAPPED, Status.DEAD)
+    partners = await session.scalars(select(Partner.id))
     rows = await session.execute(
-        select(Message.status, func.count())
+        select(Message.partner_id, Message.status, func.count())
         .where(Message.status.in_(waiting))
-        .group_by(Message.status)
+        .group_by(Message.partner_id, Message.status)
     )
-    return dict.fromkeys(waiting, 0) | {row[0]: row[1] for row in rows}
+    found = {(partner, str(status)): 0 for partner in partners for status in waiting}
+    return found | {(partner, status): count for partner, status, count in rows}
+
+
+async def last_messages(session: AsyncSession) -> dict[str, datetime]:
+    """When each partner last sent something. If never: when we got to know them."""
+    last = (
+        select(func.max(Message.created_at))
+        .where(Message.partner_id == Partner.id)
+        .correlate(Partner)
+        .scalar_subquery()
+    )
+    rows = await session.execute(select(Partner.id, func.coalesce(last, Partner.created_at)))
+    return {row[0]: row[1] for row in rows}

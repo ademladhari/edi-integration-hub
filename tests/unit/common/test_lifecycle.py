@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from hub_common.lifecycle import (
     TRANSITIONS,
@@ -38,6 +39,7 @@ class FakeSession:
 
     def __init__(self) -> None:
         self.added: list[object] = []
+        self.sync_session = Session()
 
     def add(self, item: object) -> None:
         self.added.append(item)

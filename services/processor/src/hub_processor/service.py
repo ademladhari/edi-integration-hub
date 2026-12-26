@@ -20,7 +20,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from aio_pika.abc import AbstractChannel
-from prometheus_client import Counter, Histogram
+from prometheus_client import Histogram
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,11 +37,6 @@ from hub_processor import analysis
 from hub_processor.orders import open_quantities
 
 SERVICE = "processor"
-MESSAGES = Counter(
-    "hub_messages_processed_total",
-    "Messages checked and mapped, by result",
-    ["partner", "type", "status"],
-)
 DURATION = Histogram("hub_processing_seconds", "Time to process one file")
 
 log = logging.getLogger(__name__)
@@ -89,9 +84,6 @@ class Processor:
                 self._give_up_checking(session, messages[0], file, f"{partner} rules.yaml: {error}")
             else:
                 await self._judge(session, interchange, messages, file, rules)
-        for message in messages:
-            if message.status in (Status.REJECTED, Status.FAILED):
-                MESSAGES.labels(partner, message.message_type, message.status).inc()
 
     def _give_up_checking(
         self, session: AsyncSession, message: Message, file: analysis.ReadFile, problem: str
@@ -217,8 +209,6 @@ class Processor:
                 else:
                     message.document = document.model_dump(mode="json", exclude_none=True)
                     change_status(session, message, Status.MAPPED, SERVICE)
-        for message in waiting:
-            MESSAGES.labels(partner, message.message_type, message.status).inc()
 
     def _mapping(self, partner: str, message_type: str) -> PartnerMapping | MappingError:
         try:

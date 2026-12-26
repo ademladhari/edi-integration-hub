@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 16, metrics and Grafana dashboards. Still open from step 15: Adem's checkpoint, a good
+**Next:** step 17, alerts. Still open from step 15: Adem's checkpoint, a good
 and a broken file through FileZilla.
 
 ## Phase 1 – EDI core library
@@ -29,7 +29,7 @@ and a broken file through FileZilla.
 
 ## Phase 3 – Monitoring and operations
 
-- [ ] 16\. Metrics and Grafana dashboards
+- [x] 16\. Metrics and Grafana dashboards
 - [ ] 17\. Alerts
 - [ ] 18\. Runbook
 
@@ -290,3 +290,20 @@ Run on 2026-12-26 on Adem's laptop (Windows 11, Docker Desktop, the real images)
 | The stack with the fixes, and its database migrated | `make up` | Pass, 12 of 12 healthy |
 | End to end | `pytest tests/e2e` | Pass, 19 tests in 2 min 42 s |
 | Dashboard | `npm run check` | Pass |
+
+### Step 16 – Metrics and Grafana dashboards
+
+Run on 2026-12-26 on Adem's laptop, with the real images.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every panel shows data after some traffic | `pytest tests/e2e/test_monitoring.py` | Pass: each query of the 24 panels, asked through Grafana |
+| Every panel has a one-line description | `make test` | Pass, and every `hub_` metric in a panel exists in the code |
+| Grafana shows what is in the repo, and can't be changed in the browser | `pytest tests/e2e/test_monitoring.py` | Pass |
+| The dashboards, looked at | `make demo-traffic` | 182 files in 2 minutes; p95 end to end 1.3 s |
+| Unit | `make test` | Pass, 640 tests |
+| Integration | `pytest tests/integration`, in parts | Pass, 176 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | 20 of 21 at first, all after the fix below |
+
+Found on the way: Grafana didn't notice a changed dashboard file, because Docker on Windows doesn't pass
+on the signs of a change. It now looks for itself every 15 seconds.

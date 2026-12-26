@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from aio_pika.abc import AbstractChannel
+from prometheus_client import REGISTRY
 from sqlalchemy import func, select
 
 from hub_common import queues
@@ -125,6 +126,30 @@ async def test_a_message_is_delivered_once(setup: Setup) -> None:
     (stored,) = (await setup.erp.get("/documents")).json()
     assert stored["key"] == str(message_id)
     assert stored["document"] == {"document_type": "order", "number": "PO-0"}
+    assert counted(setup, "DELIVERED") == 1
+
+
+def counted(setup: Setup, status: str) -> float | None:
+    labels = {"partner": setup.partner, "type": "ORDERS", "status": status}
+    return REGISTRY.get_sample_value("hub_messages_total", labels)
+
+
+async def test_only_messages_that_no_one_had_to_rescue_are_timed(setup: Setup) -> None:
+    def timed() -> float:
+        return REGISTRY.get_sample_value("hub_end_to_end_seconds_count") or 0
+
+    before = timed()
+    await setup.mapped(1)
+    await setup.wait_for({"DELIVERED": 1})
+    assert timed() == before + 1
+    await setup.switch(refuse_numbers=["PO-0"])
+    (rescued,) = await setup.mapped(1)
+    await setup.wait_for({"DELIVERED": 1, "DEAD": 1})
+    await setup.switch(refuse_numbers=[])
+    await setup.resend(rescued)
+    await setup.wait_for({"DELIVERED": 2})
+    assert timed() == before + 1
+    assert (counted(setup, "DELIVERED"), counted(setup, "DEAD")) == (2, 1)
 
 
 async def test_with_a_third_of_all_requests_failing_everything_arrives_once(setup: Setup) -> None:

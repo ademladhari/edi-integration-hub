@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send status logs down e2e
+.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send demo-traffic status logs down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -17,6 +17,7 @@ help:
 	@echo "up         start the local stack and wait until all of it is healthy"
 	@echo "smoke      check that every part of the running stack works"
 	@echo "send       upload a file as a partner: make send FILE=order.edi PARTNER=partner-b"
+	@echo "demo-traffic  send files for some minutes: make demo-traffic MINUTES=2"
 	@echo "status     show the containers and their health"
 	@echo "logs       show the last log lines of every container"
 	@echo "down       stop the stack and delete its data"
@@ -62,6 +63,10 @@ smoke:
 PARTNER := partner-a
 send:
 	$(RUN) python tools/stack/send.py --new --partner $(PARTNER) $(FILE)
+
+MINUTES := 2
+demo-traffic:
+	$(RUN) python tools/stack/traffic.py --minutes $(MINUTES)
 
 status:
 	$(COMPOSE) ps --all

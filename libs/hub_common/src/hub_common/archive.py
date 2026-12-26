@@ -1,6 +1,7 @@
 """The archive of raw files. Nothing in it is ever changed or deleted by the hub."""
 
 import os
+import shutil
 from pathlib import Path
 from uuid import uuid4
 
@@ -25,6 +26,11 @@ class Archive:
                 os.fsync(file.fileno())
             temporary.replace(target)
         return path.as_posix()
+
+    def space(self) -> tuple[int, int]:
+        """The size of the disk below the archive and what is free, in bytes."""
+        usage = shutil.disk_usage(self._root)
+        return usage.total, usage.free
 
     def read(self, path: str) -> bytes:
         return (self._root / path).read_bytes()

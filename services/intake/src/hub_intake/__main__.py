@@ -3,14 +3,15 @@
 import asyncio
 import logging
 
-from hub_common import queues
+from hub_common import metrics, queues
 from hub_common.archive import Archive
 from hub_common.db import connect
+from hub_common.lifecycle import Status
 from hub_common.partners import read_partners, save_partners
 from hub_common.settings import HubSettings, SftpSettings
 from hub_common.sftp import open_account
 from hub_common.worker import report_alive, run_worker
-from hub_intake.service import Intake
+from hub_intake.service import Intake, report_disk, report_partners
 
 log = logging.getLogger(__name__)
 
@@ -27,10 +28,11 @@ async def work(settings: Settings) -> None:
     try:
         channel = await connection.channel(publisher_confirms=True)
         await queues.declare(channel, settings)
+        archive = Archive(settings.archive)
         intake = Intake(
             sessions,
             channel,
-            Archive(settings.archive),
+            archive,
             lambda partner: open_account(sftp, partner),
             settings.max_file_bytes,
         )
@@ -42,6 +44,9 @@ async def work(settings: Settings) -> None:
                 if known_problems.get(name) != problem:  # say it once, not every two seconds
                     log.error("%s: files stay in the inbox until this is fixed: %s", name, problem)
             known_problems = broken
+            metrics.prepare((p.id for p in partners), (Status.RECEIVED, Status.DUPLICATE))
+            report_partners(partners, broken)
+            report_disk(archive)
             async with sessions.begin() as session:
                 await save_partners(session, partners, broken)
             if await intake.poll([partner.id for partner in partners if partner.active]):

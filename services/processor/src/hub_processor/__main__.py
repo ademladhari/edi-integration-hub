@@ -3,9 +3,11 @@
 from aio_pika.abc import AbstractIncomingMessage
 
 from edi_core import load_directory
-from hub_common import queues
+from hub_common import metrics, queues
 from hub_common.archive import Archive
 from hub_common.db import connect
+from hub_common.lifecycle import Status
+from hub_common.partners import read_partners
 from hub_common.settings import HubSettings, SftpSettings
 from hub_common.sftp import open_account
 from hub_common.worker import consume, run_worker
@@ -19,6 +21,9 @@ class Settings(HubSettings):
 
 async def work(settings: Settings) -> None:
     sftp = SftpSettings()
+    partners, _ = read_partners(settings.mappings)
+    results = (Status.VALIDATED, Status.REJECTED, Status.MAPPED, Status.FAILED)
+    metrics.prepare((partner.id for partner in partners), results)
     engine, sessions = connect(settings.database_url)
     connection = await queues.connect(settings.broker_url)
     try:
