@@ -9,7 +9,7 @@ from hub_common.db import connect
 from hub_common.lifecycle import Status
 from hub_common.partners import read_partners, save_partners
 from hub_common.settings import HubSettings, SftpSettings
-from hub_common.sftp import open_account
+from hub_common.sftp import Accounts
 from hub_common.worker import report_alive, run_worker
 from hub_intake.service import Intake, report_disk, report_partners
 
@@ -22,7 +22,7 @@ class Settings(HubSettings):
 
 
 async def work(settings: Settings) -> None:
-    sftp = SftpSettings()
+    accounts = Accounts(SftpSettings())
     engine, sessions = connect(settings.database_url)
     connection = await queues.connect(settings.broker_url)
     try:
@@ -33,7 +33,7 @@ async def work(settings: Settings) -> None:
             sessions,
             channel,
             archive,
-            lambda partner: open_account(sftp, partner),
+            accounts.open,
             settings.max_file_bytes,
         )
         known_problems: dict[str, str] = {}
@@ -53,6 +53,7 @@ async def work(settings: Settings) -> None:
                 report_alive()
             await asyncio.sleep(settings.poll_seconds)
     finally:
+        await accounts.close()
         await connection.close()
         await engine.dispose()
 

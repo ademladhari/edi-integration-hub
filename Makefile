@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas generator-check sim-partners simulate keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
+.PHONY: help install format lint typecheck test integration specs schemas generator-check sim-partners simulate loadtest load-profile keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -24,6 +24,8 @@ help:
 	@echo "generator-check  does the validator find every error that the generator makes?"
 	@echo "sim-partners  create test partners, then make up: make sim-partners COUNT=10"
 	@echo "simulate   test partners trade with the hub, then everything is counted: RATE=5 MINUTES=1"
+	@echo "loadtest   80 minutes, needs ten test partners: make loadtest NAME=before"
+	@echo "load-profile  where the processor spends its time under a burst, 2 minutes"
 	@echo "status     show the containers and their health"
 	@echo "logs       show the last log lines: make logs, or make logs SERVICE=intake"
 	@echo "restart    restart one service: make restart SERVICE=intake"
@@ -70,6 +72,14 @@ sim-partners:
 RATE := 5
 simulate:
 	$(RUN) python tools/generator/simulate.py --minutes $(MINUTES) --rate $(RATE)
+
+NAME := latest
+loadtest:
+	$(RUN) python tools/loadtest/run.py $(NAME)
+
+load-profile:
+	$(RUN) python tools/loadtest/stopwatch.py
+
 
 keys:
 	$(RUN) python tools/stack/keys.py

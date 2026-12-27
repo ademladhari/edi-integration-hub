@@ -305,6 +305,7 @@ async def _sent_message(
             Interchange.direction == "out",
             Interchange.control_reference == reference,
             Interchange.sha256 != "",
+            Interchange.duplicate_of.is_(None),  # always so, but then the index can be used
         )
     )
     if lock:

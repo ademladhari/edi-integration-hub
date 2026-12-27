@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580" font-family="Segoe UI, Arial, sans-serif" font-size="12" role="img" aria-label="The two runs compared, minute by minute">
+<rect width="900" height="580" fill="#ffffff"/>
+<text x="50" y="26" font-size="14" font-weight="600" fill="#191919">
+Steady hour: 95% of the messages arrived within, in seconds</text>
+<path d="M50 244.0H810" stroke="#e4e4e4"/>
+<text x="42" y="248.0" text-anchor="end" fill="#666666">
+0</text>
+<path d="M50 177.3H810" stroke="#e4e4e4"/>
+<text x="42" y="181.3" text-anchor="end" fill="#666666">
+5</text>
+<path d="M50 110.7H810" stroke="#e4e4e4"/>
+<text x="42" y="114.7" text-anchor="end" fill="#666666">
+10</text>
+<path d="M50 44.0H810" stroke="#e4e4e4"/>
+<text x="42" y="48.0" text-anchor="end" fill="#666666">
+15</text>
+<text x="50.0" y="262" text-anchor="middle" 
+fill="#666666">5</text>
+<text x="114.4" y="262" text-anchor="middle" 
+fill="#666666">10</text>
+<text x="178.8" y="262" text-anchor="middle" 
+fill="#666666">15</text>
+<text x="243.2" y="262" text-anchor="middle" 
+fill="#666666">20</text>
+<text x="307.6" y="262" text-anchor="middle" 
+fill="#666666">25</text>
+<text x="372.0" y="262" text-anchor="middle" 
+fill="#666666">30</text>
+<text x="436.4" y="262" text-anchor="middle" 
+fill="#666666">35</text>
+<text x="500.8" y="262" text-anchor="middle" 
+fill="#666666">40</text>
+<text x="565.3" y="262" text-anchor="middle" 
+fill="#666666">45</text>
+<text x="629.7" y="262" text-anchor="middle" 
+fill="#666666">50</text>
+<text x="694.1" y="262" text-anchor="middle" 
+fill="#666666">55</text>
+<text x="758.5" y="262" text-anchor="middle" 
+fill="#666666">60</text>
+<text x="820" y="262" fill="#666666">minute</text>
+<path d="M50.0 141.1L62.9 156.3L75.8 172.9L88.6 167.1L101.5 152.0L114.4 146.5L127.3 149.6L140.2 177.6L153.1 168.5L165.9 176.4L178.8 177.2L191.7 169.5L204.6 155.5L217.5 153.3L230.3 177.2L243.2 122.0L256.1 93.6L269.0 144.8L281.9 147.6L294.7 160.9L307.6 155.3L320.5 160.4L333.4 157.2L346.3 158.9L359.2 153.5L372.0 167.5L384.9 154.3L397.8 174.0L410.7 161.6L423.6 170.7L436.4 174.3L449.3 159.1L462.2 143.7L475.1 156.8L488.0 156.1L500.8 154.5L513.7 161.6L526.6 144.1L539.5 158.0L552.4 157.1L565.3 159.6L578.1 159.7L591.0 152.0L603.9 152.9L616.8 153.1L629.7 153.6L642.5 94.4L655.4 135.2L668.3 141.5L681.2 90.1L694.1 102.7L706.9 108.8L719.8 140.0L732.7 167.2L745.6 115.7L758.5 111.7L771.4 140.0L784.2 157.1L797.1 150.3L810.0 150.5" fill="none" stroke="#f47230" stroke-width="2" 
+stroke-linejoin="round"/>
+<circle cx="810.0" cy="150.5" r="4" fill="#f47230"/>
+<text x="819.0" y="154.5" fill="#191919">before</text>
+<path d="M50.0 190.4L62.9 190.4L75.8 190.4L88.6 189.7L101.5 187.9L114.4 190.9L127.3 190.1L140.2 191.2L153.1 193.1L165.9 192.7L178.8 184.8L191.7 190.1L204.6 188.4L217.5 191.6L230.3 188.8L243.2 185.3L256.1 190.4L269.0 189.9L281.9 190.0L294.7 178.5L307.6 190.0L320.5 181.1L333.4 190.1L346.3 186.8L359.2 189.1L372.0 186.0L384.9 189.9L397.8 186.4L410.7 176.7L423.6 175.1L436.4 182.4L449.3 182.0L462.2 183.1L475.1 185.3L488.0 185.9L500.8 172.3L513.7 185.9L526.6 187.3L539.5 188.3L552.4 189.9L565.3 188.5L578.1 187.7L591.0 188.5L603.9 183.2L616.8 187.6L629.7 186.1L642.5 188.9L655.4 185.2L668.3 184.0L681.2 187.5L694.1 185.1L706.9 189.9L719.8 187.6L732.7 183.1L745.6 187.6L758.5 190.4L771.4 186.7L784.2 187.2L797.1 189.1L810.0 190.8" fill="none" stroke="#257de0" stroke-width="2" 
+stroke-linejoin="round"/>
+<circle cx="810.0" cy="190.8" r="4" fill="#257de0"/>
+<text x="819.0" y="194.8" fill="#191919">after</text>
+<text x="50" y="318" font-size="14" font-weight="600" fill="#191919">
+Rush from minute 65 to 75, and after: messages delivered per second</text>
+<path d="M50 536.0H810" stroke="#e4e4e4"/>
+<text x="42" y="540.0" text-anchor="end" fill="#666666">
+0</text>
+<path d="M50 496.0H810" stroke="#e4e4e4"/>
+<text x="42" y="500.0" text-anchor="end" fill="#666666">
+10</text>
+<path d="M50 456.0H810" stroke="#e4e4e4"/>
+<text x="42" y="460.0" text-anchor="end" fill="#666666">
+20</text>
+<path d="M50 416.0H810" stroke="#e4e4e4"/>
+<text x="42" y="420.0" text-anchor="end" fill="#666666">
+30</text>
+<path d="M50 376.0H810" stroke="#e4e4e4"/>
+<text x="42" y="380.0" text-anchor="end" fill="#666666">
+40</text>
+<path d="M50 336.0H810" stroke="#e4e4e4"/>
+<text x="42" y="340.0" text-anchor="end" fill="#666666">
+50</text>
+<text x="50.0" y="554" text-anchor="middle" 
+fill="#666666">60</text>
+<text x="168.8" y="554" text-anchor="middle" 
+fill="#666666">65</text>
+<text x="287.5" y="554" text-anchor="middle" 
+fill="#666666">70</text>
+<text x="406.2" y="554" text-anchor="middle" 
+fill="#666666">75</text>
+<text x="525.0" y="554" text-anchor="middle" 
+fill="#666666">80</text>
+<text x="643.8" y="554" text-anchor="middle" 
+fill="#666666">85</text>
+<text x="762.5" y="554" text-anchor="middle" 
+fill="#666666">90</text>
+<text x="820" y="554" fill="#666666">minute</text>
+<path d="M50.0 428.6L73.8 429.6L97.5 424.5L121.2 427.7L145.0 429.1L168.8 416.9L192.5 409.7L216.2 423.9L240.0 422.0L263.8 409.1L287.5 419.5L311.2 418.9L335.0 421.5L358.8 415.2L382.5 429.1L406.2 411.3L430.0 402.1L453.8 420.2L477.5 414.7L501.2 404.1L525.0 418.7L548.8 418.8L572.5 417.3L596.2 400.9L620.0 412.3L643.8 415.2L667.5 408.0L691.2 409.5L715.0 503.3L738.8 474.1L762.5 426.6L786.2 394.5L810.0 471.3" fill="none" stroke="#f47230" stroke-width="2" 
+stroke-linejoin="round"/>
+<circle cx="810.0" cy="471.3" r="4" fill="#f47230"/>
+<text x="819.0" y="475.3" fill="#191919">before</text>
+<path d="M50.0 429.2L73.8 427.8L97.5 427.7L121.2 429.6L145.0 428.3L168.8 380.6L192.5 373.9L216.2 374.6L240.0 385.7L263.8 378.3L287.5 382.2L311.2 368.1L335.0 381.5L358.8 385.0L382.5 379.8L406.2 376.3L430.0 392.5L453.8 381.8L477.5 388.0L501.2 377.4L525.0 390.3L548.8 390.7L572.5 388.0L596.2 384.7L620.0 377.9L643.8 382.9" fill="none" stroke="#257de0" stroke-width="2" 
+stroke-linejoin="round"/>
+<circle cx="643.8" cy="382.9" r="4" fill="#257de0"/>
+<text x="652.8" y="386.9" fill="#191919">after</text>
+</svg>

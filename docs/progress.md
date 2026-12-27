@@ -3,7 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 21, load test. Step 18 is written, but stays open until its alert pages have
+**Next:** step 22, failure tests. Step 18 is written, but stays open until its alert pages have
 been followed in the failure tests of step 22. Still open for Adem: a good and a broken file through
 FileZilla (step 15), and reading two runbook pages and resending dead messages (step 18).
 
@@ -38,7 +38,7 @@ FileZilla (step 15), and reading two runbook pages and resending dead messages (
 
 - [x] 19\. Outbound order responses (ORDRSP)
 - [x] 20\. Synthetic message generator
-- [ ] 21\. Load test
+- [x] 21\. Load test
 - [ ] 22\. Failure tests
 
 ## Phase 5 – CI/CD, release, documentation
@@ -405,3 +405,27 @@ Run on 2026-12-26 on Adem's laptop.
 
 Found by the check: one good message in 13,324 was rejected, and the hub was right. The generator had rounded a
 part delivery of 0.794 kg up to 1 kg, but only 0.882 kg were ordered.
+
+### Step 21 – Load test
+
+Run on 2026-12-27 on Adem's PC (Intel i7-13700, 32 GB, Windows 11), limited to 3.5 GHz because of its temperature.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| The report has hardware, settings, numbers and graphs, before and after one improvement | [load-test.md](results/load-test.md) | Done |
+| Database and ERP counts match the generator's list, before | `make loadtest NAME=before`, 98 minutes | Pass: 153,573 of 153,573, nothing lost, nothing twice |
+| The same, after | `make loadtest NAME=after`, 89 minutes | Pass: 153,533 of 153,533, nothing lost, nothing twice |
+| Steady hour at 100,000 messages an hour | the same | 95% delivered within 7.9 s before, 4.3 s after |
+| Rush at three times that rate | the same | 29.4 messages a second before, 39.3 after |
+| The gain isn't chance | four rushes of 2 minutes: old, new, new, old | 23.7, 39.8, 38.4 and 32.4 messages a second |
+| No regular query reads a whole table | `pytest tests/integration/database/test_indexes.py` | Pass |
+| Unit | `pytest tests/unit`, in three parts | Pass, 1,057 tests, 1 skipped |
+| Integration | `pytest tests/integration`, in five parts | Pass, 230 tests, 1 skipped |
+| Alert rules and smoke test | `make alert-tests smoke` | Pass |
+| End to end | `pytest tests/e2e` | Pass, 24 tests in 4 min 20 s |
+
+The runs needed several tries. A full disk, another program that used the processor, and temperatures of over
+95 °C each spoiled one. The report says which of these runs are kept, and why they aren't in the comparison.
+
+The migration tests need an empty database. If the API tests run before them in the same session, four of them fail,
+because the oldest version doesn't know the newer statuses. In the normal order they come first.

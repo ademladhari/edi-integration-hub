@@ -8,7 +8,7 @@ import random
 import re
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -43,14 +43,13 @@ class File:
     reference: str
     data: bytes = field(repr=False)
     messages: tuple[Expected, ...]
+    size: int
     copy_of: str = ""
     """The name of the same content, sent earlier."""
 
     def as_json(self) -> dict[str, Any]:
         """For the generator's list. Without the content."""
-        return {name: value for name, value in asdict(self).items() if name != "data"} | {
-            "size": len(self.data)
-        }
+        return {name: value for name, value in asdict(self).items() if name != "data"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,7 +73,7 @@ class Generator:
         self, partners: list[TradingPartner], run: str, mix: Mix, now: datetime, seed: int = 1
     ) -> None:
         """`run` goes into every number, so that two runs never collide. Up to 7 characters."""
-        self._partners, self._run, self._mix, self._now = partners, run, mix, now
+        self._partners, self._run, self._mix, self.now = partners, run, mix, now
         self._dice = random.Random(f"{seed}-{run}")
         self._waiting: dict[tuple[str, str], list[tuple[Draft, Fault | None]]] = defaultdict(list)
         self._target: dict[tuple[str, str], int] = {}
@@ -100,7 +99,7 @@ class Generator:
         self, number: int, later: dict[int, list[tuple[TradingPartner, Draft, bool]]]
     ) -> Iterator[File]:
         partner, name = self._dice.choice(self._partners), f"{self._run}-{number:06d}"
-        today = self._now.date()
+        today = self.now.date()
         trade = make_trade(partner, name, today, self._dice)
         fault = self._fault(partner, trade.order, False)
         yield from self._add(partner, trade.order, fault)
@@ -158,22 +157,16 @@ class Generator:
     ) -> Iterator[File]:
         self._files += 1
         reference = f"{self._run}{self._files:07d}"
-        file = File(
-            partner.id,
-            f"{self._run}-{self._files:07d}.edi",
-            reference,
-            write(partner, drafts, reference, self._now, self._dice),
-            tuple(
-                Expected(draft.kind, draft.number, *((fault.name, fault.code) if fault else ()))
-                for draft, fault in drafts
-            ),
+        data = write(partner, drafts, reference, self.now, self._dice)
+        messages = tuple(
+            Expected(draft.kind, draft.number, *((fault.name, fault.code) if fault else ()))
+            for draft, fault in drafts
         )
+        name = f"{self._run}-{self._files:07d}"
+        file = File(partner.id, f"{name}.edi", reference, data, messages, len(data))
         yield file
         if self._dice.random() < self._mix.duplicates:
-            again = File(
-                file.partner, f"{self._run}-{self._files:07d}-again.edi", reference, file.data,
-                file.messages, file.name,
-            )  # fmt: skip
+            again = replace(file, name=f"{name}-again.edi", copy_of=file.name)
             self._copies.append((self._files + self._dice.randint(0, 20), again))
         due = [copy for at, copy in self._copies if at <= self._files]
         self._copies = [entry for entry in self._copies if entry[0] > self._files]

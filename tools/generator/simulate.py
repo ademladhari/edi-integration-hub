@@ -9,6 +9,7 @@ import argparse
 import asyncio
 import sys
 import time
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from verify import Result, database, unfinished, verify
 ENDLESS = 10_000_000  # trades; the pace decides when it is over
 
 
-async def settle(env: dict[str, str], simulator: Simulator, longest: float) -> bool:
+async def settle(env: Mapping[str, str], simulator: Simulator, longest: float) -> bool:
     """Wait until nothing is on its way and the last answers have arrived. False: gave up."""
     end, quiet, before = time.monotonic() + longest, 0, (-1, -1)
     with database(env) as connection:

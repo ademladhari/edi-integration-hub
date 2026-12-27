@@ -3,6 +3,7 @@
 import random
 import shutil
 from collections import defaultdict
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -11,7 +12,7 @@ import pytest
 
 from accounts import remove_folders, set_accounts, write_folder
 from batches import File, Generator, Mix, new_run
-from catalog import make_partners, with_check_digit
+from catalog import make_partners, sample_partners, with_check_digit
 from check import Tally, check, report, run_part
 from edi_core import (
     DEFAULT_RULES,
@@ -83,12 +84,21 @@ def test_every_made_error_is_the_one_that_the_hub_finds() -> None:
     assert text.count("**100%**") == 2
 
 
+def test_partners_a_and_b_can_send_generated_messages(directory: Directory) -> None:
+    """The failure tests use them, with the mappings that are in this repo."""
+    files = list(Generator(sample_partners(), "t1", Mix(), NOW).files(60))
+    assert check(files, directory, NOW).surprises == []
+    for file in files:
+        folder = ROOT / "mappings" / "partners" / file.partner
+        for message, expected in zip(parse(file.data).messages, file.messages, strict=True):
+            document = load_mapping(folder, expected.kind).apply(message, directory)
+            assert document.number == expected.number
+    assert {file.partner for file in files} == {"partner-a", "partner-b"}
+
+
 def test_the_check_notices_a_hub_that_is_wrong(directory: Directory) -> None:
     files = generate(3)
-    broken = File(
-        files[0].partner, "x.edi", "R", files[0].data.replace(b"BGM+220", b"BGM+XX9"),
-        files[0].messages,
-    )  # fmt: skip
+    broken = replace(files[0], data=files[0].data.replace(b"BGM+220", b"BGM+XX9"))
     tally = check([broken], directory, NOW)
     assert tally.good_accepted.total() < tally.good.total()
     assert "UNKNOWN_CODE" in tally.surprises[0]

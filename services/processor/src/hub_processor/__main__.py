@@ -9,7 +9,7 @@ from hub_common.db import connect
 from hub_common.lifecycle import Status
 from hub_common.partners import read_partners
 from hub_common.settings import HubSettings, SftpSettings
-from hub_common.sftp import open_account
+from hub_common.sftp import Accounts
 from hub_common.worker import consume, run_worker
 from hub_processor.service import Processor
 
@@ -20,7 +20,7 @@ class Settings(HubSettings):
 
 
 async def work(settings: Settings) -> None:
-    sftp = SftpSettings()
+    accounts = Accounts(SftpSettings())
     partners, _ = read_partners(settings.mappings)
     names = [partner.id for partner in partners]
     results = (Status.VALIDATED, Status.REJECTED, Status.MAPPED, Status.FAILED, Status.MATCHED)
@@ -35,7 +35,7 @@ async def work(settings: Settings) -> None:
             sessions,
             channel,
             Archive(settings.archive),
-            lambda partner: open_account(sftp, partner),
+            accounts.open,
             load_directory(settings.specs),
             settings.mappings,
         )
@@ -46,6 +46,7 @@ async def work(settings: Settings) -> None:
 
         await consume(connection, {queues.RECEIVED: handle}, settings.workers)
     finally:
+        await accounts.close()
         await connection.close()
         await engine.dispose()
 

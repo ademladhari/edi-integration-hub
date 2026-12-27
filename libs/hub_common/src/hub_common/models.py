@@ -81,6 +81,15 @@ class Interchange(Base):
             unique=True,
             postgresql_where=text("duplicate_of IS NULL"),
         ),
+        # Intake and the processor ask these for every file. Both indexes stay small, because they
+        # leave out nearly all rows.
+        Index(
+            "ix_interchanges_uncollected",
+            "partner_id",
+            "sha256",
+            postgresql_where=text("collected_at IS NULL"),
+        ),
+        Index(None, "duplicate_of", postgresql_where=text("duplicate_of IS NOT NULL")),
         CheckConstraint("direction IN ('in', 'out')", name="direction"),
     )
 
@@ -118,6 +127,8 @@ class Message(Base):
         CheckConstraint(f"status IN {STATUSES}", name="status"),
         Index(None, "status", "updated_at"),
         Index(None, "partner_id", "created_at"),
+        # For the newest message from each partner, which the metrics ask for every few seconds.
+        Index(None, "partner_id", "direction", "created_at"),
         Index(None, "partner_id", "order_number"),
         Index(None, "document_number"),
         Index(None, "despatched_orders", postgresql_using="gin"),

@@ -101,6 +101,28 @@ def _partner(number: int, seed: int, prefix: str) -> TradingPartner:
     )
 
 
+def sample_partners(seed: int = 1) -> list[TradingPartner]:
+    """Partners A and B of this repo, with the few products that their mappings know."""
+    goods = (("9522000010014", "NH-4711", "MILK-1L", "Whole milk 3.5%, 1 l carton", "0.89"),
+             ("9522000010021", "NH-4712", "BUTTER-250G", "Butter, 250 g", "2.15"))  # fmt: skip
+    products = tuple(
+        Product(gtin, item, sku, name, Decimal(price), False, TAX_RATES[0])
+        for gtin, item, sku, name, price in goods
+    )
+    dice = random.Random(seed)
+    supplier = _company("952200000002", "Müller Molkerei AG", dice)
+    warehouse = _company("952100000103", "Testmarkt Lager Nord", dice)
+    return [
+        TradingPartner(
+            f"partner-{dialect}", dialect, _company(body, name, dice), supplier, warehouse, products
+        )
+        for dialect, body, name in (
+            ("a", "952100000001", "Testmarkt GmbH"),
+            ("b", "952100000001", "Nordhandel AG"),
+        )
+    ]
+
+
 def _company(body: str, name: str, dice: random.Random) -> Company:
     city, code = dice.choice(CITIES)
     street = f"{dice.choice(STREETS)} {dice.randint(1, 120)}"

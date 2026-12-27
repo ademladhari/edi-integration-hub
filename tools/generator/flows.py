@@ -76,7 +76,8 @@ def make_large_order(
 def _items(partner: TradingPartner, dice: random.Random) -> list[Item]:
     """Most orders are short, a few are long."""
     low, high = dice.choices([(1, 5), (6, 20), (21, 60)], [5, 4, 1])[0]
-    chosen = dice.sample(partner.products, dice.randint(low, high))
+    size = min(dice.randint(low, high), len(partner.products))
+    chosen = dice.sample(partner.products, size)
     return [Item(n, product, _quantity(product, dice)) for n, product in enumerate(chosen, 1)]
 
 

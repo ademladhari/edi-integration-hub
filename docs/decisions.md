@@ -847,3 +847,65 @@ before it.
 - **What:** `make sim-partners COUNT=10` writes their mapping folders, keys and accounts. They copy the mappings
   of partner A or B, with 60 products each. `COUNT=0` removes them.
 - **No real numbers:** every GLN and GTIN starts with 952, which GS1 keeps for examples.
+
+## Step 21 – Load test
+
+### Both runs start with an empty hub, in a Docker project of their own
+
+- **What:** `COMPOSE_PROJECT_NAME=edi-hub-load` gives the test its own database, archive and queues. The normal
+  stack is stopped meanwhile.
+- **Why:** the database gets slower as it fills, so "before" and "after" are only comparable from the same start.
+
+### Latency is measured from the finished upload to the ERP's answer
+
+- **What:** the partner's clock starts when the file is complete on the SFTP server. It stops when the ERP has
+  confirmed the message. The difference between the clocks of Windows and the containers is measured and taken off.
+- **Why:** that is what a partner notices. Intake looks every two seconds, so about one second of it is waiting.
+
+### The traffic comes at a fixed pace, however slow the hub is
+
+- **What:** a file is due at a certain moment, and the sender never waits for the hub.
+- **Why:** a sender that waits for answers sends less when the hub is slow, and so hides the problem.
+
+### Missing indexes: found by the hour, not by the short trial
+
+- **What:** migration 0004 adds three indexes, and two queries are written so that an index fits.
+- **Why:** intake and the processor each read the whole table of files for every new file: 448,036 times in one
+  run. The query for "the last message of each partner" took 54 seconds for a partner who never sent anything.
+  Prometheus asks for it every few seconds, so 69 of its visits got no numbers, and alerts need those.
+- **How it stays fixed:** a test fills the tables, runs every regular query, and asks PostgreSQL for its plan. It
+  fails if one of them reads a whole table.
+- **Two traps:** a partial index "where direction = 'in'" isn't used, because the value arrives as a parameter.
+  And for `max(created_at)`, PostgreSQL may prefer to walk through everybody's messages by time. Asking for a
+  range and two sort keys leaves it only the right index.
+
+### SFTP connections are kept, one per partner and service
+
+- **What:** `Accounts` in `hub_common/sftp.py` logs in once and lets everyone share the connection.
+- **Why:** the processor logged in for every CONTRL, which took a fifth of its time. All services together
+  logged in so often that the SFTP server refused some, as it does from ten at once.
+- **When it logs in again:** after an error, and after five minutes, so that a key that was withdrawn doesn't
+  stay in use. At most four logins run at the same time.
+
+### Not done: a second processor
+
+- **What:** one processor handles about 25 files a second, using two thirds of one CPU.
+- **Why not:** a normal day needs less, and a rush waits safely in the queue. More would need a second
+  container. The rows are locked already, so two can't work on the same file. Prometheus would have to
+  watch both.
+
+### The computer's speed is limited for both runs
+
+- **What:** Windows keeps the processor at 3.5 GHz at most, and the speed and temperature are recorded.
+- **Why:** at full speed, this PC reached 95 °C and more. Then the processor slows itself down at times that
+  nobody chooses, and two runs can't be compared.
+- **Rejected:** switching the turbo off completely. At 2.0 GHz, the hub no longer kept up with the
+  steady rate, so the test would have measured the limit and not the hub.
+- **Also learned:** the first comparison was worthless, because another program was using the computer. The
+  test now writes down how busy the whole computer is.
+
+### Short rushes in the order old, new, new, old
+
+- **What:** besides the two long runs, four rushes of two minutes on a database that already holds 141,000 messages.
+- **Why:** one run of each kind can't show how much the numbers vary by themselves. With this order, a computer
+  that slowly gets warmer or busier doesn't favour one version.

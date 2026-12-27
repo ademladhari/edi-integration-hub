@@ -13,7 +13,7 @@ from hub_common.db import connect
 from hub_common.lifecycle import Status
 from hub_common.partners import read_partners
 from hub_common.settings import HubSettings, SftpSettings
-from hub_common.sftp import open_account
+from hub_common.sftp import Accounts
 from hub_common.worker import report_alive, run_worker
 from hub_outbound.service import Outbound, report_limits
 
@@ -27,7 +27,7 @@ class Settings(HubSettings):
 
 
 async def work(settings: Settings) -> None:
-    sftp = SftpSettings()
+    accounts = Accounts(SftpSettings())
     engine, sessions = connect(settings.database_url)
     timeout = httpx.Timeout(settings.erp_timeout_seconds)
     statuses = (Status.CREATED, Status.VALIDATED, Status.SENT, Status.FAILED)
@@ -37,7 +37,7 @@ async def work(settings: Settings) -> None:
                 sessions,
                 erp,
                 Archive(settings.archive),
-                lambda partner: open_account(sftp, partner),
+                accounts.open,
                 load_directory(settings.specs),
                 settings.mappings,
             )
@@ -55,6 +55,7 @@ async def work(settings: Settings) -> None:
                 if not more:
                     await asyncio.sleep(settings.poll_seconds)
     finally:
+        await accounts.close()
         await engine.dispose()
 
 

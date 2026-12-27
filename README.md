@@ -5,7 +5,7 @@ from trading partners over SFTP, validates them, converts them to JSON for an ER
 acknowledgements and the ERP's order responses back, and recovers from failures.
 
 **Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
-dashboard to follow it and Grafana to watch it. Load tests and failure tests come next.
+dashboard to follow it and Grafana to watch it. Failure tests come next.
 [PLAN.md](PLAN.md) has the full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.
@@ -158,6 +158,13 @@ lets them trade with the hub, with errors and duplicates, and then accounts for 
 
 [How to connect a new partner](docs/partner-onboarding.md) and [how mappings work](docs/mapping.md)
 have pages of their own.
+
+## How fast is it?
+
+On a desktop PC at a limited 3.3 GHz, the hub keeps up with 100,000 messages an hour, and 95% of them reach the
+ERP within 4.3 seconds. In a rush at three times that rate, it delivers 39 of 81 messages a second, and the rest
+waits in the queue. Of 153,533 good messages in that run, none was lost and none was doubled. The
+[load test](docs/results/load-test.md) has all numbers, before and after the improvement that it led to.
 
 ## Develop
 

@@ -264,10 +264,18 @@ async def open_messages(session: AsyncSession) -> dict[tuple[str, str], int]:
 
 
 async def last_messages(session: AsyncSession) -> dict[str, datetime]:
-    """When each partner last sent something. If never: when we got to know them."""
+    """When each partner last sent something. If never: when we got to know them.
+
+    Written with "between" and two sort keys, so that only the index on partner, direction and
+    time fits. For `max(created_at)`, PostgreSQL may walk through the messages of all partners,
+    newest first, until it meets one of this partner. If they are quiet, that is the whole table:
+    54 seconds in the load test.
+    """
     last = (
-        select(func.max(Message.created_at))
-        .where(Message.partner_id == Partner.id, Message.direction == "in")
+        select(Message.created_at)
+        .where(Message.partner_id == Partner.id, Message.direction.between("in", "in"))
+        .order_by(Message.direction.desc(), Message.created_at.desc())
+        .limit(1)
         .correlate(Partner)
         .scalar_subquery()
     )

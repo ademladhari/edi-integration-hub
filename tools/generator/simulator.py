@@ -10,7 +10,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -64,6 +64,7 @@ class Simulator:
     def __init__(self, partners: list[str], port: int, directory: Directory) -> None:
         self._partners, self._port, self._directory = partners, port, directory
         self.sent: list[Sent] = []
+        self.messages_sent = 0
         self.answers: Counter[tuple[str, str]] = Counter()
         """CONTRL files per partner and control reference."""
         self.accepted: dict[tuple[str, str], bool] = {}
@@ -72,6 +73,8 @@ class Simulator:
         self.behind = 0.0
         """Seconds that this program is late itself. Then it is the bottleneck, not the hub."""
         self._queues: dict[str, asyncio.Queue[File]] = {p: asyncio.Queue() for p in partners}
+        self._due: dict[str, float] = {}
+        """Files that wait for their upload, and since when."""
         self._unfinished: dict[str, File] = {}
         """The upload that each partner is at. If the connection breaks, it goes on with this."""
 
@@ -100,9 +103,15 @@ class Simulator:
             wait = start + due - time.monotonic()
             self.behind = max(0.0, -wait)
             await asyncio.sleep(max(0.0, wait))
+            self._due[file.name] = time.monotonic()
             self._queues[file.partner].put_nowait(file)
             messages += len(file.messages)
         await self.all_uploaded()
+
+    def held_up(self, seconds: float) -> int:
+        """Files that were due this long ago, and couldn't be uploaded yet."""
+        latest = time.monotonic() - seconds
+        return sum(due < latest for due in self._due.values())
 
     async def all_uploaded(self) -> None:
         for queue in self._queues.values():
@@ -130,7 +139,10 @@ class Simulator:
             if not (interrupted and await _has_arrived(sftp, file)):
                 await upload(sftp, file.name, file.data)
             interrupted = False
-            self.sent.append(Sent(file, time.time()))
+            # Without the content, or an hour of traffic would fill the memory.
+            self.sent.append(Sent(replace(file, data=b""), time.time()))
+            self.messages_sent += len(file.messages)
+            self._due.pop(file.name, None)
             del self._unfinished[partner]
             queue.task_done()
 
