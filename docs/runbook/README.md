@@ -21,8 +21,9 @@ here.
 
 **Critical:** act now, orders are stuck or soon will be. **Warning:** look at it within the hour.
 
-One email comes when an alert begins, and one, "Over: ...", when it ends. If it goes on, the next comes after
-four hours. An alert that ends and comes back within a minute sends no new email.
+One email comes when an alert begins, and one, "Over: ...", when it ends. If another partner or service gets the same
+trouble, one more email names both. If it only goes on, the next comes after four hours. An alert that ends and
+comes back within a minute sends no new email.
 
 Several at once? Start with ServiceDown, then SftpPollFailing. They are often the cause of the others.
 
@@ -48,7 +49,7 @@ Users and passwords are in `.env`. Run every command in the project's folder. Th
 
 ```
 make status                     # all containers and their health
-make logs SERVICE=intake        # the last lines of one service
+make logs SERVICE=intake        # the last 50 lines of one service. For more: SINCE=1h
 make restart SERVICE=intake
 ```
 

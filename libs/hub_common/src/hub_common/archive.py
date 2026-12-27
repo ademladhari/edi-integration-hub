@@ -20,11 +20,15 @@ class Archive:
             target.parent.mkdir(parents=True, exist_ok=True)
             # A half-written file must never carry the final name, not even after a power cut.
             temporary = target.with_suffix(f".{uuid4().hex}.tmp")
-            with temporary.open("wb") as file:
-                file.write(data)
-                file.flush()
-                os.fsync(file.fileno())
-            temporary.replace(target)
+            try:
+                with temporary.open("wb") as file:
+                    file.write(data)
+                    file.flush()
+                    os.fsync(file.fileno())
+                temporary.replace(target)
+            except OSError:  # on a full disk, every new try would leave one more of them
+                temporary.unlink(missing_ok=True)
+                raise
         return path.as_posix()
 
     def space(self) -> tuple[int, int]:

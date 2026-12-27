@@ -12,6 +12,6 @@ For the person on duty, at the start of the day. Ten minutes if all is well.
    now? Does anyone have more rejected messages than usual?
 5. **Speed.** *End-to-end time* of the night: any peaks? Large files and a slow ERP show here first.
 6. **Queues.** [Queues](http://localhost:3001/d/hub-queues): all near 0, `edi.poison` exactly 0.
-7. **Files we don't take.** `make logs SERVICE=intake`: files that are too large, or that failed, stay in the
+7. **Files we don't take.** `make logs SERVICE=intake SINCE=12h`: files that are too large, or that failed, stay in the
    inbox. No alert reports a single one.
 8. **Hand over.** Write down what you found, what you did, and what is still open.

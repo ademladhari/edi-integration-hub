@@ -19,7 +19,8 @@ One file or message is stuck, and nothing will move it. It doesn't stop the othe
    | `{"message_id": "...", "version": "..."}` | A message that delivery can't finish |
    | anything else | Not from the hub. Someone put it there by hand |
 
-3. Search the log for the first eight characters of the id: `make logs SERVICE=processor`, or `delivery`.
+3. Get the log of the last hours: `make logs SERVICE=processor SINCE=3h`, or `delivery`. Search it for
+   `set aside`, or for the first eight characters of the id. The reason is at the end of the line.
 
 ## Fix
 

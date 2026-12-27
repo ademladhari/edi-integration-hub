@@ -16,7 +16,7 @@ Open [Undelivered](http://localhost:8080/#/undelivered), and then the message. T
 | --- | --- |
 | `'...' is not in products.csv` | A new article. Its number is missing in our table |
 | `... rules.yaml: ...` | A mistake in that file, often made in the last change |
-| `the message has no value for it` | The partner writes this value in another place than before. Or the file belongs to another partner |
+| `the message has no value for it` | **First look at the selector in the error.** If somebody changed it lately, it was that. Otherwise the partner writes this value in another place than before, or the file belongs to another partner |
 | `... the document has no value for it` or `the result is not valid` | An order response, so a message from us: `ordrsp.yaml` |
 | another field or selector | The mapping file of this message type, such as `orders.yaml` |
 
@@ -25,7 +25,7 @@ The files are in `mappings/partners/<partner>`. `git log -5 -- mappings` shows w
 ## Fix
 
 [Correct the file, then reprocess](procedures/reprocess-after-a-fix.md). If the last change caused it, take
-that change back.
+that change back. No restart is needed, and new messages are fine at once.
 
 ## Escalate
 

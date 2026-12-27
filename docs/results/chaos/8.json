@@ -1,0 +1,65 @@
+{
+  "number": 8,
+  "title": "A broken mapping goes live for partner B",
+  "expected": "Partner B's orders fail, those of partner A don't. After the correction, reprocessing delivers all of them. Partner B has to send nothing again.",
+  "action": "Change a code in orders.yaml, wait for the alert, take it back, reprocess.",
+  "started": "2026-12-27 19:24",
+  "diary": [
+    [
+      0.0,
+      "steady traffic, 5 messages a second from partners A and B"
+    ],
+    [
+      30.0,
+      "a mapping with a wrong quantity code goes live for partner B"
+    ],
+    [
+      73.1,
+      "email: ALERT: MessagesFailed"
+    ],
+    [
+      73.7,
+      "an operator reads MessagesFailed, and opens a message on the dashboard"
+    ],
+    [
+      73.7,
+      "as expected: only partner B is affected"
+    ],
+    [
+      73.8,
+      "the last change is taken back. Nothing is restarted"
+    ],
+    [
+      73.8,
+      "the reason is there: partner-b ORDERS, field lines[1].quantity: the message has no value for it (selector: QTY[99] 1.2)"
+    ],
+    [
+      74.9,
+      "one message was reprocessed first, and is delivered"
+    ],
+    [
+      77.4,
+      "then the other 58"
+    ],
+    [
+      99.5,
+      "recovered after 5 s, and calm since then"
+    ],
+    [
+      133.1,
+      "email: Over: MessagesFailed"
+    ]
+  ],
+  "recovery_seconds": 5.0,
+  "count": [
+    "231 files sent, 2 of them second copies",
+    "644 good messages, 644 documents in the ERP",
+    "0 messages with an error",
+    "307 order responses, 307 confirmed",
+    "229 CONTRL answers",
+    "47 s from upload to ERP for the slowest one",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": [],
+  "screenshot": "8-overview.png"
+}

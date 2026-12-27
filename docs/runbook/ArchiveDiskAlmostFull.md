@@ -4,8 +4,10 @@
 
 ## Impact on partners
 
-None yet. On a full disk, intake can't store files, so it leaves them in the inbox. PostgreSQL and
-RabbitMQ use the same disk here, and stop as well.
+None yet. On a full disk, intake can't store files, so it leaves them in the inbox. Order responses wait too.
+PostgreSQL and RabbitMQ use the same disk here, and stop as well.
+
+If it is full already, `make logs SERVICE=intake` shows `No space left on device` for every file.
 
 ## Check
 
@@ -19,6 +21,9 @@ RabbitMQ use the same disk here, and stop as well.
 2. If the archive itself is big, give it a larger disk.
 3. **Never delete files from the archive to make space.** They prove what a partner sent us, and the law
    sets how long business letters must be kept. Moving old ones elsewhere needs a decision, not a night shift.
+
+Once there is space, intake collects the waiting files by itself, without a restart. They come in all at once, so
+a little space is soon full again. Look at the free space once more after five minutes.
 
 ## Escalate
 

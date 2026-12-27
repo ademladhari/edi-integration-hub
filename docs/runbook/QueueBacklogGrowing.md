@@ -25,8 +25,8 @@ Delays. In `edi.received`, partners wait for their CONTRL. In `edi.mapped`, orde
 ## Fix
 
 - **No consumer, or it hangs:** `make restart SERVICE=<service>`
-- **ERP slow or down:** tell the ERP team. If it is down, messages turn DEAD after about a minute: see
-  [DeadLetterNotEmpty](DeadLetterNotEmpty.md).
+- **ERP slow or down:** tell the ERP team. The queue empties by itself once the ERP is back: 3,000 messages took
+  less than a minute. A few will have turned DEAD: see [DeadLetterNotEmpty](DeadLetterNotEmpty.md).
 - **Never empty the queue by hand** (*Purge*). Its messages would stay unfinished in the database.
 
 ## Escalate

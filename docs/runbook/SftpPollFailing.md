@@ -1,11 +1,12 @@
 # SftpPollFailing
 
-**Critical.** Comes when for about four minutes no look into a partner's inbox has worked. We normally look
+**Critical.** Comes when for four to five minutes no look into a partner's inbox has worked. We normally look
 every two seconds.
 
 ## Impact on partners
 
-Their files stay in the inbox. Nothing is lost, but nothing is processed. They also get no CONTRL for files
+Their files stay in the inbox. Nothing is lost, but nothing is processed. If the server itself is down, they can't
+upload either, and their systems try again later. They also get no CONTRL for files
 that we collected before.
 
 ## Check
@@ -24,7 +25,8 @@ that we collected before.
 
 ## Fix
 
-- **Server down:** `make restart SERVICE=sftp`
+- **Server down:** `make restart SERVICE=sftp`. The other services don't need a restart. The waiting files are
+  through in about a minute, and the answers that we couldn't deliver go out as well.
 - **`partner.yaml`:** correct it. Intake reads it again within two seconds.
 - **No account:** the partner must be in `SFTP_PARTNERS` in `.env`. Then run `make up`.
 - **`HostKeyNotVerifiable`:** either someone replaced the server, or someone poses as it. Don't accept the new

@@ -3,8 +3,7 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 22, failure tests. Step 18 is written, but stays open until its alert pages have
-been followed in the failure tests of step 22. Still open for Adem: a good and a broken file through
+**Next:** step 23, full CI with integration tests. Still open for Adem: a good and a broken file through
 FileZilla (step 15), and reading two runbook pages and resending dead messages (step 18).
 
 ## Phase 1 – EDI core library
@@ -32,14 +31,14 @@ FileZilla (step 15), and reading two runbook pages and resending dead messages (
 
 - [x] 16\. Metrics and Grafana dashboards
 - [x] 17\. Alerts
-- [ ] 18\. Runbook
+- [x] 18\. Runbook
 
 ## Phase 4 – Outbound messages, load test, failure tests
 
 - [x] 19\. Outbound order responses (ORDRSP)
 - [x] 20\. Synthetic message generator
 - [x] 21\. Load test
-- [ ] 22\. Failure tests
+- [x] 22\. Failure tests
 
 ## Phase 5 – CI/CD, release, documentation
 
@@ -355,8 +354,7 @@ So the drill hasn't yet run from start to end in one go.
 
 ### Step 18 – Runbook
 
-Run on 2026-12-26 on Adem's laptop. **Not ticked:** "done" means that each alert page has been followed in the
-failure tests of step 22.
+Written and first tried on 2026-12-26. Each alert page was followed for real on 2026-12-27: see the second table.
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -368,6 +366,26 @@ failure tests of step 22.
 
 Corrected after trying: how to search the SFTP log, which partner a replay must use, and that intake follows
 up to a minute after PostgreSQL.
+
+**Every alert page, followed on the running stack.** Five alerts came from the [failure tests](results/chaos.md). The other
+six were caused separately under traffic, and then only what the page says was done.
+
+| Page | Cause | Email after | Corrected |
+| --- | --- | --- | --- |
+| DeadLetterNotEmpty | the ERP is down (experiment 1) | 2 min 41 s | Messages die after one to two minutes, not one. Only about ten a minute do, the others wait in the queue |
+| QueueBacklogGrowing | the ERP is down, and the ERP needs 8 s | 6 min 21 s, 8 min 29 s | It said that the messages turn DEAD. Most don't, and the queue empties by itself |
+| ArchiveDiskAlmostFull | a full disk (experiment 7) | 5 min 47 s | How the log shows that the disk is full, that no restart is needed, and that a little space is soon full again |
+| MessagesFailed | a broken mapping (experiment 8) | 43 s | It only blamed the partner. Now it says to look at our own last change first |
+| SftpPollFailing | no SFTP server (experiment 9) | 4 min 35 s | "About four minutes" is four to five. What happens to the waiting files |
+| ServiceDown | the outbound service is frozen | 1 min 46 s | `outbound` was missing in the table, *Paused* in the list, and a service that hangs without an error |
+| PoisonQueueNotEmpty | an unreadable entry | 50 s | `make logs` showed only 50 lines, and the reason was gone after 90 s. It now takes `SINCE=1h` |
+| OutboundNotAcknowledged | nobody confirms an order response | 2 min 11 s | A single file in the outbox is a sign as well, not only many |
+| PartnerSilent | nothing for longer than agreed | 2 min 20 s | Nothing. Each line of the table was tried |
+| DeliveryLatencyHigh | the ERP needs 8 s | 10 min 59 s | Nothing. The page leads to the ERP: *deliver* 107 s, the other stages under 1 s |
+| HighRejectRate | every second file is broken | 18 min 50 s | Nothing. A looser rule applied to the next file |
+
+Also corrected: the overview said that only one email comes. A second one comes if another partner is affected.
+Not tried: handing an entry of our own back from `edi.poison`, and a full disk of the whole computer.
 
 ### Step 19 – Outbound order responses
 
@@ -429,3 +447,18 @@ The runs needed several tries. A full disk, another program that used the proces
 
 The migration tests need an empty database. If the API tests run before them in the same session, four of them fail,
 because the oldest version doesn't know the newer statuses. In the normal order they come first.
+
+### Step 22 – Failure tests
+
+Run on 2026-12-27 on Adem's PC, limited to 3.5 GHz.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| [chaos.md](results/chaos.md) has a section for each of the nine experiments, with a screenshot and the recovery time | `make chaos`, 45 minutes | Done |
+| Every experiment ends with nothing lost and nothing twice | the same | Pass, 9 of 9. Two found a bug, which was fixed and proven with another run |
+| A service that is connected but gets no work is unhealthy | `pytest tests/integration/test_queues.py` | Pass. Before the fix, it stayed healthy for ever (experiment 4) |
+| A full disk leaves no half-written files | `pytest tests/unit/common/test_archive.py`, `make chaos ONLY=7` | Pass. Before the fix, 36,285 files stayed behind |
+| Each alert page followed for real | see step 18 | Pass, 11 pages, 8 of them corrected |
+| Unit | `pytest tests/unit`, in three parts | Pass, 1,059 tests, 1 skipped |
+| Integration | `pytest tests/integration`, in five parts | Pass, 230 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | Pass, 24 tests |

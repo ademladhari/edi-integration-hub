@@ -1,0 +1,49 @@
+{
+  "number": 9,
+  "title": "The SFTP server is down for five minutes",
+  "expected": "Partners can't upload and try again later, as their systems do. The hub does the same with its answers. An alert comes after about four minutes.",
+  "action": "Stop the server, and follow the runbook after five minutes.",
+  "started": "2026-12-27 19:27",
+  "diary": [
+    [
+      0.0,
+      "steady traffic, 5 messages a second from partners A and B"
+    ],
+    [
+      30.8,
+      "the SFTP server is stopped"
+    ],
+    [
+      305.2,
+      "email: ALERT: SftpPollFailing"
+    ],
+    [
+      306.2,
+      "an operator reads SftpPollFailing: all partners, so it is the server"
+    ],
+    [
+      331.5,
+      "make restart SERVICE=sftp, after five minutes"
+    ],
+    [
+      365.2,
+      "email: Over: SftpPollFailing"
+    ],
+    [
+      396.4,
+      "recovered after 44 s, and calm since then"
+    ]
+  ],
+  "recovery_seconds": 44.3,
+  "count": [
+    "817 files sent, 14 of them second copies",
+    "2101 good messages, 2101 documents in the ERP",
+    "0 messages with an error",
+    "775 order responses, 775 confirmed",
+    "803 CONTRL answers",
+    "5 min 7 s from upload to ERP for the slowest one",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": [],
+  "screenshot": "9-overview.png"
+}

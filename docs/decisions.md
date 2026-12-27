@@ -909,3 +909,38 @@ before it.
 - **What:** besides the two long runs, four rushes of two minutes on a database that already holds 141,000 messages.
 - **Why:** one run of each kind can't show how much the numbers vary by themselves. With this order, a computer
   that slowly gets warmer or busier doesn't favour one version.
+
+## Step 22 – Failure tests
+
+### Faults are caused under traffic, and every message is looked up afterwards
+
+- **What:** each experiment starts with 30 seconds of calm traffic, breaks one thing, repairs it with the steps of
+  the runbook, and ends with the same count as the load test: list, database and ERP, message by message.
+- **Why:** a restart without traffic proves little. What breaks is the work that was half done at that moment.
+
+### A service is only healthy if it listens
+
+- **What:** the queues are looked up so that the library restores their listeners after a lost connection. And
+  `report_alive` asks RabbitMQ whether somebody listens to each of the service's queues.
+- **Why:** after a restart of RabbitMQ, the processor and the delivery service were connected, *healthy*, and deaf.
+  The cause was `ensure=False` in one line. The old health check asked whether the connection was open, which it was.
+- **Rejected:** only correcting the line. Then the next reason for a deaf service would again be invisible.
+
+### The process is killed from outside
+
+- **What:** experiment 2 sends SIGKILL from the host to the process in the container.
+- **Why:** Docker takes `docker kill` for an operator's wish and doesn't start the container again. A process that
+  runs out of memory is killed in the first way, and that is the case that we want to see.
+
+### Recovery means calm, not the first good moment
+
+- **What:** a fault counts as over when nothing older than 15 seconds has waited for 20 seconds in a row. The time
+  is taken at the beginning of that calm.
+- **Why:** right after a restart, nothing old is waiting yet. The first version of the test therefore reported a
+  recovery after 0 seconds for nearly everything.
+
+### A failed try cleans up after itself
+
+- **What:** the archive removes its half-written file if storing fails.
+- **Why:** intake tries every waiting file every two seconds. Six minutes of a full disk left 36,285 empty files, and
+  the experiment still passed, because it only counted messages. It now looks at the archive as well.

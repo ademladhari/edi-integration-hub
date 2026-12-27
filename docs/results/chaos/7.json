@@ -1,0 +1,65 @@
+{
+  "number": 7,
+  "title": "The disk of the archive is full",
+  "expected": "Intake accepts nothing that it can't store. The files wait in the inboxes, and an alert comes. Once there is space, they are collected.",
+  "action": "Put the archive on a disk of 60 MB and fill it.",
+  "started": "2026-12-27 20:27",
+  "diary": [
+    [
+      0.0,
+      "steady traffic, 5 messages a second from partners A and B"
+    ],
+    [
+      2.7,
+      "email: Over: ServiceDown"
+    ],
+    [
+      54.8,
+      "the archive is now on a disk of 60 MB"
+    ],
+    [
+      75.3,
+      "the disk is full"
+    ],
+    [
+      422.7,
+      "email: ALERT: ArchiveDiskAlmostFull"
+    ],
+    [
+      423.0,
+      "as expected: nothing is accepted that can't be stored: 550 files wait"
+    ],
+    [
+      423.5,
+      "an operator freed what nobody needs (here: the file that filled the disk)"
+    ],
+    [
+      482.7,
+      "email: Over: ArchiveDiskAlmostFull"
+    ],
+    [
+      487.6,
+      "recovered after 43 s, and calm since then"
+    ],
+    [
+      518.9,
+      "as expected: the failed tries left no half-written files behind"
+    ],
+    [
+      528.6,
+      "back on the normal disk, with everything from the small one"
+    ]
+  ],
+  "recovery_seconds": 43.4,
+  "count": [
+    "927 files sent, 14 of them second copies",
+    "2769 good messages, 2769 documents in the ERP",
+    "0 messages with an error",
+    "982 order responses, 982 confirmed",
+    "913 CONTRL answers",
+    "5 min 48 s from upload to ERP for the slowest one",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": [],
+  "screenshot": "7-overview.png"
+}

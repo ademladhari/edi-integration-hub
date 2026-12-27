@@ -1,10 +1,14 @@
 # DeadLetterNotEmpty
 
 **Critical.** Comes at once when a message is DEAD: we tried to hand it to the ERP and gave up. Either the
-ERP didn't answer eleven times, over about a minute, or it refused the message.
+ERP didn't answer eleven times, over one to two minutes, or it refused the message.
 
-The number in the email is from the moment it was sent. If more messages die later, no second email comes
-for four hours, so look at the dashboard for the current number.
+The number in the email is from the moment it was sent. If more messages of the same partner die later, no second
+email comes for four hours, so look at the dashboard for the current number.
+
+**If the ERP is down, only a few messages die,** about ten a minute. Delivery works on eight at a time, and the
+others wait in the queue `edi.mapped` until it is their turn. So QueueBacklogGrowing usually comes as well, some
+minutes later. It has the same cause.
 
 ## Impact on partners
 
@@ -18,7 +22,7 @@ knows.
 
    | Answer | Meaning |
    | --- | --- |
-   | 5xx, 429 or no answer | The ERP is down or overloaded. Usually many messages at once |
+   | 5xx, 429 or no answer | The ERP is down or overloaded. New ones come every minute |
    | 4xx | The ERP refuses this one message. The text says why |
 
 2. Is the ERP back? In Grafana, [Overview](http://localhost:3001/d/hub-overview), *Tries to deliver per
@@ -28,7 +32,7 @@ knows.
 ## Fix
 
 - **The ERP was down:** wait until it is back, then [resend](procedures/resend-dead-messages.md). Not
-  before: each round ends as DEAD again.
+  before: each round ends as DEAD again. The messages in the queue go out by themselves.
 - **The ERP refuses a message:** resending alone won't help. The ERP team must correct something first,
   such as a missing article. Then resend.
 

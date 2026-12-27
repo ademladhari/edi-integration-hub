@@ -1,0 +1,45 @@
+{
+  "number": 2,
+  "title": "The processor is killed in the middle of its work",
+  "expected": "Docker starts it again. RabbitMQ hands out the unfinished files once more, and each goes on where it stopped. No partner gets two answers.",
+  "action": "Kill the process three times, twelve seconds apart, at 20 messages a second.",
+  "started": "2026-12-27 19:03",
+  "diary": [
+    [
+      0.0,
+      "steady traffic, 20 messages a second from partners A and B"
+    ],
+    [
+      31.5,
+      "kill number 1, without any warning"
+    ],
+    [
+      45.1,
+      "kill number 2, without any warning"
+    ],
+    [
+      58.9,
+      "kill number 3, without any warning"
+    ],
+    [
+      79.4,
+      "recovered: nothing was held up for more than 15 seconds"
+    ],
+    [
+      79.5,
+      "as expected: Docker started it again by itself, 3 times"
+    ]
+  ],
+  "recovery_seconds": 0.0,
+  "count": [
+    "808 files sent, 14 of them second copies",
+    "2148 good messages, 2148 documents in the ERP",
+    "0 messages with an error",
+    "780 order responses, 780 confirmed",
+    "794 CONTRL answers",
+    "8 s from upload to ERP for the slowest one",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": [],
+  "screenshot": "2-overview.png"
+}

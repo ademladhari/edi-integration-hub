@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas generator-check sim-partners simulate loadtest load-profile keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
+.PHONY: help install format lint typecheck test integration specs schemas generator-check sim-partners simulate loadtest load-profile chaos keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -26,8 +26,9 @@ help:
 	@echo "simulate   test partners trade with the hub, then everything is counted: RATE=5 MINUTES=1"
 	@echo "loadtest   80 minutes, needs ten test partners: make loadtest NAME=before"
 	@echo "load-profile  where the processor spends its time under a burst, 2 minutes"
+	@echo "chaos      break one thing at a time under traffic, 50 minutes: make chaos ONLY=3"
 	@echo "status     show the containers and their health"
-	@echo "logs       show the last log lines: make logs, or make logs SERVICE=intake"
+	@echo "logs       show the last log lines: make logs SERVICE=intake, or with SINCE=1h all of an hour"
 	@echo "restart    restart one service: make restart SERVICE=intake"
 	@echo "down       stop the stack and delete its data"
 	@echo "keys       create SSH keys and passwords, if missing (make up does this)"
@@ -80,6 +81,9 @@ loadtest:
 load-profile:
 	$(RUN) python tools/loadtest/stopwatch.py
 
+ONLY :=
+chaos:
+	$(RUN) python tools/chaos/chaos.py $(ONLY)
 
 keys:
 	$(RUN) python tools/stack/keys.py
@@ -119,7 +123,7 @@ status:
 # Without a service: all of them.
 SERVICE :=
 logs:
-	$(COMPOSE) logs --tail 50 $(SERVICE)
+	$(COMPOSE) logs $(if $(SINCE),--since $(SINCE),--tail 50) $(SERVICE)
 
 restart:
 	$(COMPOSE) restart $(SERVICE)

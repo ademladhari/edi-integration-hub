@@ -5,7 +5,8 @@ from trading partners over SFTP, validates them, converts them to JSON for an ER
 acknowledgements and the ERP's order responses back, and recovers from failures.
 
 **Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
-dashboard to follow it and Grafana to watch it. Failure tests come next.
+dashboard to follow it and Grafana to watch it. It has passed a load test and nine failure tests. Full
+CI and a release pipeline come next.
 [PLAN.md](PLAN.md) has the full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.
@@ -165,6 +166,13 @@ On a desktop PC at a limited 3.3 GHz, the hub keeps up with 100,000 messages an 
 ERP within 4.3 seconds. In a rush at three times that rate, it delivers 39 of 81 messages a second, and the rest
 waits in the queue. Of 153,533 good messages in that run, none was lost and none was doubled. The
 [load test](docs/results/load-test.md) has all numbers, before and after the improvement that it led to.
+
+## What if something breaks?
+
+`make chaos` breaks one thing at a time while messages come in: the ERP is down for ten minutes, the processor is killed,
+the database and RabbitMQ restart, files are damaged or sent twice, the disk is full, a mapping is broken, the SFTP
+server is gone. Then every message is looked up. In all nine experiments, nothing was lost and nothing was doubled.
+The [failure tests](docs/results/chaos.md) say how long each recovery took, and which two bugs they found.
 
 ## Develop
 

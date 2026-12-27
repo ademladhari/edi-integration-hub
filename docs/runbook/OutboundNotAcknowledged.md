@@ -27,7 +27,7 @@ waiting for goods that won't come.
 
    | What you see | Meaning |
    | --- | --- |
-   | Many old `ORDRSP_...` files | They don't collect anything |
+   | The `ORDRSP_...` file, perhaps with many others | They don't collect anything |
    | It is gone | They have it, but their system doesn't confirm |
 
 3. Did a confirmation arrive that we couldn't use? Look for
