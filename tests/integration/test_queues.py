@@ -10,7 +10,7 @@ from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
 
 from hub_common import queues
 from hub_common.settings import HubSettings
-from hub_common.worker import consume
+from hub_common.worker import consume, is_listening
 from tests.integration.conftest import drain
 
 FILE = queues.FileEntry(uuid4())
@@ -102,3 +102,48 @@ async def test_an_entry_that_cannot_be_read_is_set_aside(
     queue = await channel.get_queue(queues.POISON)
     for _ in range(4):
         await (await asyncio.wait_for(next_message(channel, queue.name), 5)).ack()
+
+
+async def test_a_consumer_goes_on_after_the_connection_broke(
+    channel: AbstractChannel, settings: HubSettings
+) -> None:
+    """Found by failure test 4: after a restart of the broker, the services were connected again,
+    but listened to nothing, and still said that they were healthy."""
+    handled: asyncio.Queue[queues.FileEntry] = asyncio.Queue()
+
+    async def handle(message: AbstractIncomingMessage) -> None:
+        await message.ack()
+        handled.put_nowait(queues.FileEntry.read(message))
+
+    connection = await queues.connect(settings.broker_url)
+    worker = asyncio.create_task(consume(connection, {queues.RECEIVED: handle}, workers=1))
+    await queues.publish(channel, queues.RECEIVED, FILE)
+    await asyncio.wait_for(handled.get(), 5)
+    for _ in range(2):  # it also has to survive the second time
+        assert connection.transport
+        await connection.transport.connection.close(ConnectionError("the broker is gone"))
+        await queues.publish(channel, queues.RECEIVED, FILE)
+        assert await asyncio.wait_for(handled.get(), 10) == FILE
+    worker.cancel()
+    await asyncio.wait([worker])
+    await connection.close()
+
+
+async def test_a_worker_is_only_alive_while_it_listens(
+    channel: AbstractChannel, settings: HubSettings
+) -> None:
+    connection = await queues.connect(settings.broker_url)
+    own = await connection.channel()
+    queue = await own.get_queue(queues.RECEIVED)
+    assert not await is_listening([queue]), "connected, but nobody listens"
+
+    async def handle(message: AbstractIncomingMessage) -> None:
+        await message.ack()
+
+    tag = await queue.consume(handle)
+    assert await is_listening([queue])
+    assert not await is_listening([queue, await own.get_queue(queues.DEAD)]), "only to one of two"
+    await queue.cancel(tag)
+    assert not await is_listening([queue])
+    await connection.close()
+    assert not await is_listening([queue]), "no connection"

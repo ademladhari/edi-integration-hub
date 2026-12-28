@@ -3,7 +3,7 @@
 import asyncio
 import subprocess
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,9 @@ ROOT = Path(__file__).parents[2]
 SAMPLES = ROOT / "tests" / "samples"
 sys.path.insert(0, str(ROOT / "tools" / "stack"))
 
+from confirm import confirm_all  # noqa: E402
 from keys import read_env  # noqa: E402
+from stuck import solve_all  # noqa: E402
 
 UPLOADS_AT_ONCE = 8
 
@@ -98,6 +100,19 @@ def stack() -> Stack:
     if not (ROOT / ".env").exists():
         pytest.exit("these tests need the running stack: run `make up` first", returncode=2)
     return Stack(read_env(ROOT / ".env"))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def nothing_is_left_behind(stack: Stack) -> Iterator[None]:
+    """No dead messages, and an answer to each of our order responses. Otherwise alerts go on."""
+    yield
+    asyncio.run(settle())
+
+
+async def settle() -> None:
+    await asyncio.to_thread(solve_all)
+    await asyncio.sleep(8)  # deliver them, and get the responses to the last orders
+    await confirm_all([])
 
 
 @pytest.fixture

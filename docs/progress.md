@@ -3,8 +3,9 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 16, metrics and Grafana dashboards. Still open from step 15: Adem's checkpoint, a good
-and a broken file through FileZilla.
+**Next:** the pull request that proves step 23 on GitHub, then branch protection for `main` (Adem). Still open for
+Adem: a good and a broken file through FileZilla (step 15), and reading two runbook pages and resending dead
+messages (step 18).
 
 ## Phase 1 – EDI core library
 
@@ -29,16 +30,16 @@ and a broken file through FileZilla.
 
 ## Phase 3 – Monitoring and operations
 
-- [ ] 16\. Metrics and Grafana dashboards
-- [ ] 17\. Alerts
-- [ ] 18\. Runbook
+- [x] 16\. Metrics and Grafana dashboards
+- [x] 17\. Alerts
+- [x] 18\. Runbook
 
 ## Phase 4 – Outbound messages, load test, failure tests
 
-- [ ] 19\. Outbound order responses (ORDRSP)
-- [ ] 20\. Synthetic message generator
-- [ ] 21\. Load test
-- [ ] 22\. Failure tests
+- [x] 19\. Outbound order responses (ORDRSP)
+- [x] 20\. Synthetic message generator
+- [x] 21\. Load test
+- [x] 22\. Failure tests
 
 ## Phase 5 – CI/CD, release, documentation
 
@@ -187,7 +188,7 @@ Run on 2026-12-26 in the cloud container, against PostgreSQL 16 in Docker (the l
 | Tables match the models, sequence included | `make integration` | Pass |
 | Five services migrating at once | `make integration` | Pass, they wait for each other |
 | Two services changing one message | `make integration` | Pass, the second is refused and leaves no trace |
-| CI runs the migrations on a real PostgreSQL | job "Database tests" in `ci.yml` | Added, runs with the next push |
+| CI runs the migrations on a real PostgreSQL | job "Integration and end-to-end tests" in `ci.yml` | See step 23 |
 
 ### Step 10 – Intake service
 
@@ -274,4 +275,212 @@ Rule 9 of the plan. Run on 2026-12-26 in the cloud container, in a new clone.
 | End to end | `pytest tests/e2e`, which is `make e2e` without its browser download | Pass, 17 tests in 3 min 13 s |
 | Integration | `make integration` | Pass, 157 tests |
 | Unit | `make test` | Pass, 606 tests |
-| With the real images | `make up`, `make smoke`, `make e2e` on Adem's laptop | Open |
+| With the real images | `make up`, `make smoke`, `pytest tests/e2e` on Adem's laptop | Pass, 17 end-to-end tests in 2 min 34 s and 7 of 7 smoke checks |
+
+### Review of steps 1 to 15
+
+Run on 2026-12-26 on Adem's laptop (Windows 11, Docker Desktop, the real images). Five bugs fixed, see
+[decisions.md](decisions.md). Also fixed: a type error and a test that failed only on Windows.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| The new tests notice the bugs | the new unit and processor tests, run before the fixes | 18 failed, as they should |
+| Lint and types | `make lint typecheck`, and `mypy --platform linux` | Pass |
+| Unit | `make test` | Pass, 619 tests, 99% coverage of `edi_core`. 1 skipped: Windows has no such file permissions |
+| Integration | `pytest tests/integration`, in three parts | Pass, 172 tests. 1 skipped: Windows can't store such a file name |
+| The stack with the fixes, and its database migrated | `make up` | Pass, 12 of 12 healthy |
+| End to end | `pytest tests/e2e` | Pass, 19 tests in 2 min 42 s |
+| Dashboard | `npm run check` | Pass |
+
+### Step 16 – Metrics and Grafana dashboards
+
+Run on 2026-12-26 on Adem's laptop, with the real images.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every panel shows data after some traffic | `pytest tests/e2e/test_monitoring.py` | Pass: each query of the 25 panels, asked through Grafana |
+| Every panel has a one-line description | `make test` | Pass, and every `hub_` metric in a panel exists in the code |
+| Grafana shows what is in the repo, and can't be changed in the browser | `pytest tests/e2e/test_monitoring.py` | Pass |
+| The dashboards, looked at | `make demo-traffic` | 182 files in 2 minutes; p95 end to end 1.3 s |
+| Unit | `make test` | Pass, 640 tests |
+| Integration | `pytest tests/integration`, in parts | Pass, 176 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | 20 of 21 at first, all after the fix below |
+
+Found on the way: Grafana didn't notice a changed dashboard file, because Docker on Windows doesn't pass
+on the signs of a change. It now looks for itself every 15 seconds.
+
+### Step 17 – Alerts
+
+Run on 2026-12-26 on Adem's laptop, with the real images.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every rule has a `promtool` test | `make alert-tests` | Pass, 10 rules. Each is tested for coming and for staying away |
+| The tests notice a wrong rule | 20 rules broken on purpose, one at a time | All 20 caught, after two test cases were made stricter |
+| Every condition, caused on the running stack, sends its email | `make alert-drill` | All 10, times below. Done in two halves, see below |
+| A fault that follows from another isn't reported | the same | Pass: with PostgreSQL stopped, intake is down too, but the email only names PostgreSQL |
+| Unit | `make test` | Pass, 697 tests, 1 skipped |
+| Integration | `pytest tests/integration`, in two parts | Pass, 176 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | 20 of 21. The new check of the link in the alert bar searched in the wrong place; corrected, then all 9 dashboard tests passed |
+
+Time from the cause to the email in Mailpit. "Waits" is the time that the rule waits on purpose:
+
+| Alert | Cause | Waits | Email after |
+| --- | --- | --- | --- |
+| MessagesFailed | a mapping is missing | none | 44 s |
+| PoisonQueueNotEmpty | an unreadable entry | none | 49 s |
+| DeadLetterNotEmpty | the ERP refuses an order | none | 49 s |
+| PartnerSilent | nothing for longer than agreed | 1 min | 1 min 38 s |
+| ServiceDown | PostgreSQL stops | 1 min | 1 min 45 s |
+| ServiceDown | delivery is stopped | 1 min | 1 min 48 s |
+| SftpPollFailing | no SFTP server | 2 min window, then 2 min | 4 min 28 s |
+| ArchiveDiskAlmostFull | a small disk is 95% full | 5 min | 5 min 47 s |
+| QueueBacklogGrowing | the ERP needs 8 s per message | 5 min | 8 min 29 s |
+| DeliveryLatencyHigh | the ERP needs 8 s per message | 10 min | 11 min 09 s |
+| HighRejectRate | every second file is broken | 15 min | 15 min 39 s |
+
+These are from one run each. 30 s of every time is Alertmanager, which waits for more alerts of the same kind.
+
+The drill needed three starts. Each failure was in the drill, and no rule had to change:
+
+1. DeadLetterNotEmpty had ended less than a minute before, so its return sent no second email. The drill now
+   begins with a quiet minute.
+2. The small disk for ArchiveDiskAlmostFull had no effect, as Compose kept the real archive. It has a folder
+   of its own now. The times of the first four alerts in the table and of its last three are from this start.
+3. Only the half with the services, where the other times are from. All emails came, but intake wasn't back
+   in time after PostgreSQL. Docker waits up to a minute after several crashes. The drill now starts intake
+   by hand, and this was tested alone.
+
+So the drill hasn't yet run from start to end in one go.
+
+### Step 18 – Runbook
+
+Written and first tried on 2026-12-26. Each alert page was followed for real on 2026-12-27: see the second table.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Every alert has a page with all five parts, every page an alert | `pytest tests/unit/stack/test_runbook.py` | Pass, 10 pages |
+| Links between pages and `make` commands exist | the same | Pass, 17 files |
+| Resend, reprocess | through the API, on real dead and failed messages | Delivered |
+| Rotate a key | the commands of the page, with partner C | Both keys work in between; at the end the old one is refused |
+| Replay from the archive | the commands of the page | Delivered. With the wrong partner it fails, which the page now says |
+
+Corrected after trying: how to search the SFTP log, which partner a replay must use, and that intake follows
+up to a minute after PostgreSQL.
+
+**Every alert page, followed on the running stack.** Five alerts came from the [failure tests](results/chaos.md). The other
+six were caused separately under traffic, and then only what the page says was done.
+
+| Page | Cause | Email after | Corrected |
+| --- | --- | --- | --- |
+| DeadLetterNotEmpty | the ERP is down (experiment 1) | 2 min 41 s | Messages die after one to two minutes, not one. Only about ten a minute do, the others wait in the queue |
+| QueueBacklogGrowing | the ERP is down, and the ERP needs 8 s | 6 min 21 s, 8 min 29 s | It said that the messages turn DEAD. Most don't, and the queue empties by itself |
+| ArchiveDiskAlmostFull | a full disk (experiment 7) | 5 min 47 s | How the log shows that the disk is full, that no restart is needed, and that a little space is soon full again |
+| MessagesFailed | a broken mapping (experiment 8) | 43 s | It only blamed the partner. Now it says to look at our own last change first |
+| SftpPollFailing | no SFTP server (experiment 9) | 4 min 35 s | "About four minutes" is four to five. What happens to the waiting files |
+| ServiceDown | the outbound service is frozen | 1 min 46 s | `outbound` was missing in the table, *Paused* in the list, and a service that hangs without an error |
+| PoisonQueueNotEmpty | an unreadable entry | 50 s | `make logs` showed only 50 lines, and the reason was gone after 90 s. It now takes `SINCE=1h` |
+| OutboundNotAcknowledged | nobody confirms an order response | 2 min 11 s | A single file in the outbox is a sign as well, not only many |
+| PartnerSilent | nothing for longer than agreed | 2 min 20 s | Nothing. Each line of the table was tried |
+| DeliveryLatencyHigh | the ERP needs 8 s | 10 min 59 s | Nothing. The page leads to the ERP: *deliver* 107 s, the other stages under 1 s |
+| HighRejectRate | every second file is broken | 18 min 50 s | Nothing. A looser rule applied to the next file |
+
+Also corrected: the overview said that only one email comes. A second one comes if another partner is affected.
+Not tried: handing an entry of our own back from `edi.poison`, and a full disk of the whole computer.
+
+### Step 19 – Outbound order responses
+
+Run on 2026-12-26 on Adem's laptop.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| An order from partner A gives an ORDRSP in A's outbox that passes our validator, and pydifact reads the same type from it | `pytest tests/e2e/test_outbound.py` | Pass |
+| A rejected order gives an ORDRSP with the rejection: 27 for the order, 7 for each line, and the reason | the same | Pass |
+| A missing CONTRL causes the alert | `make alert-drill PART=partner` | Email 1 min 58 s after the order. 18 s was the limit in this test, and the rule waits for 1 min |
+| pydifact and our parser read the same values | `pytest tests/unit/mapping` | Pass, for six files |
+| A refusal is corrected on the dashboard and sent again | `pytest tests/e2e/test_outbound.py` | Pass |
+| A stop before or after any step loses nothing and sends nothing twice | `pytest tests/integration/test_outbound.py` | Pass, 27 tests |
+| Unit | `make test` | Pass, 998 tests, 1 skipped, 99.83% coverage. This includes the first tests of step 20 |
+| Integration | `pytest tests/integration`, in four parts | Pass, 213 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | 22 of 24. Two dashboard tests didn't expect the order responses in the list. Corrected, then all 9 passed |
+
+`validate()` of pydifact is an empty function, so it can't confirm that a message follows the standard. It only
+proves that a program that isn't ours can read the file.
+
+Found by the end-to-end tests: one test takes a product out of partner A's table for a moment. The answers to
+20 older orders were just being written, so they became FAILED, which is right. The test now waits for them.
+
+### Step 20 – Synthetic message generator
+
+Run on 2026-12-26 on Adem's laptop.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Generated good messages pass validation | `make generator-check` | 26,552 of 26,552. See [the table](results/generator.md) |
+| Errors are caught as the expected one, and no other | the same | 11,301 of 11,301, 27 kinds |
+| On the running stack, 10 partners, 20 messages a second for 45 s, a quarter with errors | `tools/generator/simulate.py --minutes 0.75 --rate 20 --errors 0.25 --duplicates 0.1` | 411 files: 619 good messages are in the ERP once each, 215 are rejected with the expected code, 40 copies are duplicates, 256 order responses are confirmed, 371 files got one CONTRL each |
+| The final count notices 13 kinds of damage | `pytest tests/unit/generator` | Pass |
+| Unit | `make test`, in three parts | Pass, 1,035 tests, 1 skipped |
+
+Found by the check: one good message in 13,324 was rejected, and the hub was right. The generator had rounded a
+part delivery of 0.794 kg up to 1 kg, but only 0.882 kg were ordered.
+
+### Step 21 – Load test
+
+Run on 2026-12-27 on Adem's PC (Intel i7-13700, 32 GB, Windows 11), limited to 3.5 GHz because of its temperature.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| The report has hardware, settings, numbers and graphs, before and after one improvement | [load-test.md](results/load-test.md) | Done |
+| Database and ERP counts match the generator's list, before | `make loadtest NAME=before`, 98 minutes | Pass: 153,573 of 153,573, nothing lost, nothing twice |
+| The same, after | `make loadtest NAME=after`, 89 minutes | Pass: 153,533 of 153,533, nothing lost, nothing twice |
+| Steady hour at 100,000 messages an hour | the same | 95% delivered within 7.9 s before, 4.3 s after |
+| Rush at three times that rate | the same | 29.4 messages a second before, 39.3 after |
+| The gain isn't chance | four rushes of 2 minutes: old, new, new, old | 23.7, 39.8, 38.4 and 32.4 messages a second |
+| No regular query reads a whole table | `pytest tests/integration/database/test_indexes.py` | Pass |
+| Unit | `pytest tests/unit`, in three parts | Pass, 1,057 tests, 1 skipped |
+| Integration | `pytest tests/integration`, in five parts | Pass, 230 tests, 1 skipped |
+| Alert rules and smoke test | `make alert-tests smoke` | Pass |
+| End to end | `pytest tests/e2e` | Pass, 24 tests in 4 min 20 s |
+
+The runs needed several tries. A full disk, another program that used the processor, and temperatures of over
+95 °C each spoiled one. The report says which of these runs are kept, and why they aren't in the comparison.
+
+The migration tests need an empty database. If the API tests run before them in the same session, four of them fail,
+because the oldest version doesn't know the newer statuses. In the normal order they come first.
+
+### Step 22 – Failure tests
+
+Run on 2026-12-27 on Adem's PC, limited to 3.5 GHz.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| [chaos.md](results/chaos.md) has a section for each of the nine experiments, with a screenshot and the recovery time | `make chaos`, 45 minutes | Done |
+| Every experiment ends with nothing lost and nothing twice | the same | Pass, 9 of 9. Two found a bug, which was fixed and proven with another run |
+| A service that is connected but gets no work is unhealthy | `pytest tests/integration/test_queues.py` | Pass. Before the fix, it stayed healthy for ever (experiment 4) |
+| A full disk leaves no half-written files | `pytest tests/unit/common/test_archive.py`, `make chaos ONLY=7` | Pass. Before the fix, 36,285 files stayed behind |
+| Each alert page followed for real | see step 18 | Pass, 11 pages, 8 of them corrected |
+| Unit | `pytest tests/unit`, in three parts | Pass, 1,059 tests, 1 skipped |
+| Integration | `pytest tests/integration`, in five parts | Pass, 230 tests, 1 skipped |
+| End to end | `pytest tests/e2e` | Pass, 24 tests |
+
+### Step 23 – Full CI with integration tests
+
+Run on 2026-12-28 on Adem's PC, in a new Ubuntu 24.04 container with its own Docker, 4 CPUs and 8 GB of memory, like a
+machine at GitHub. It started from a fresh clone, without keys, images or data.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Build both images | the commands of the job, without GitHub's cache | Pass, 102 s |
+| The stack starts from nothing, with new keys | `make up smoke` | Pass, 13 containers healthy, 7 of 7 checks |
+| Integration | `make integration` | Pass, 231 tests in 5 min 4 s, also the one that Windows skips |
+| End to end, with the browser | `make e2e` | Pass, 24 tests in 4 min 26 s |
+| Alert rules | `make alert-tests` | Pass |
+| The logs of a failed run | the step "Collect the logs" | One file for each of the 13 containers, and none contains a password |
+| The workflow is valid | actionlint 1.7.12 | Pass |
+| Dependabot's settings are valid | its official schema | Pass |
+| "CI passed" refuses a job that failed, was skipped or was cancelled | its script, with each result | Pass |
+| No job is missing in "CI passed" | `pytest tests/unit/test_ci.py` | Pass |
+| Unit | `pytest tests/unit`, in three parts | Pass, 1,062 tests, 1 skipped |
+| A pull request shows every job green, with its time | GitHub Actions | **Open**, needs a push |
+| A failing test blocks the merge | a pull request with such a test | **Open**, needs a push and branch protection |

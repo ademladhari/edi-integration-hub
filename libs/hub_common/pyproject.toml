@@ -9,6 +9,7 @@ dependencies = [
     "alembic>=1.16",
     "asyncpg>=0.30",
     "asyncssh>=2.21",
+    "edi-core",
     "prometheus-client>=0.22",
     "pydantic-settings>=2.10",
     "pyyaml>=6.0",

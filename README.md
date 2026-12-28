@@ -1,11 +1,14 @@
 # EDI integration hub
 
+[![CI](https://github.com/ademladhari/edi-integration-hub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ademladhari/edi-integration-hub/actions/workflows/ci.yml)
+
 A small, working EDI hub. It receives UN/EDIFACT D.96A orders, despatch advices and invoices
 from trading partners over SFTP, validates them, converts them to JSON for an ERP, sends
-acknowledgements back, and recovers from failures.
+acknowledgements and the ERP's order responses back, and recovers from failures.
 
 **Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
-dashboard to follow it. Monitoring, load tests and failure tests come next.
+dashboard to follow it and Grafana to watch it. It has passed a load test and nine failure tests. A
+release pipeline comes next.
 [PLAN.md](PLAN.md) has the full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.
@@ -124,6 +127,10 @@ The first one appears on the dashboard and is delivered. The second is rejected,
 the value that isn't a number. `make send` gives each copy a new control reference. Without that, the
 hub would rightly call the second copy a duplicate.
 
+An accepted order also gets an order response from the pretend ERP, which goes back to the partner as
+ORDRSP. `make confirm` plays the partner's system and confirms it with a CONTRL. If nobody does that for
+some hours, an alert comes.
+
 To act as the partner by hand, use [FileZilla](https://filezilla-project.org/):
 
 1. Open *File > Site Manager* and choose *New site*.
@@ -134,8 +141,40 @@ To act as the partner by hand, use [FileZilla](https://filezilla-project.org/):
 4. Drop an `.edi` file into `inbox`. Within two seconds it moves to `inbox/processed`, and the
    acknowledgement appears in `outbox`.
 
+## Watch it work
+
+```
+make demo-traffic              # two minutes of orders, despatch advices and invoices
+```
+
+Then open Grafana at <http://localhost:3001>. It has three dashboards: Overview (is it working, and is
+it fast enough?), Partners (who sends what, and who has problems?) and Queues (is work piling up?).
+The traffic holds some broken files, some duplicates, and one order that the ERP refuses. That one ends
+as Dead, and you can resend it from the hub's own dashboard.
+
+Within about a minute, an alert email arrives in the test inbox at <http://localhost:8025>. Like every alert,
+it links to a page of the [runbook](docs/runbook/README.md), which says what to check and what to do.
+
+For more than two partners, `make sim-partners` creates ten invented ones. After `make up`, `make simulate`
+lets them trade with the hub, with errors and duplicates, and then accounts for every single message.
+[The generator's results](docs/results/generator.md) show which errors it makes and that all are caught.
+
 [How to connect a new partner](docs/partner-onboarding.md) and [how mappings work](docs/mapping.md)
 have pages of their own.
+
+## How fast is it?
+
+On a desktop PC at a limited 3.3 GHz, the hub keeps up with 100,000 messages an hour, and 95% of them reach the
+ERP within 4.3 seconds. In a rush at three times that rate, it delivers 39 of 81 messages a second, and the rest
+waits in the queue. Of 153,533 good messages in that run, none was lost and none was doubled. The
+[load test](docs/results/load-test.md) has all numbers, before and after the improvement that it led to.
+
+## What if something breaks?
+
+`make chaos` breaks one thing at a time while messages come in: the ERP is down for ten minutes, the processor is killed,
+the database and RabbitMQ restart, files are damaged or sent twice, the disk is full, a mapping is broken, the SFTP
+server is gone. Then every message is looked up. In all nine experiments, nothing was lost and nothing was doubled.
+The [failure tests](docs/results/chaos.md) say how long each recovery took, and which two bugs they found.
 
 ## Develop
 
@@ -152,6 +191,10 @@ To work on the dashboard, run `npm install` and `npm run dev` in the `dashboard`
 API of the running stack.
 
 `make help` lists every target.
+
+Every pull request has to pass all of this on a new machine at GitHub: [ci.yml](.github/workflows/ci.yml) starts the
+whole stack there, sends files through it and uses the dashboard in a real browser. If a test fails, the run keeps the
+logs of every service. [Dependabot](.github/dependabot.yml) proposes newer versions once a week.
 
 ## Licence
 

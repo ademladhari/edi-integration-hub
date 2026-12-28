@@ -1,11 +1,10 @@
-"""Real services for the integration tests: those of `make up`, or a database named by CI.
+"""Real services for the integration tests: those of `make up`.
 
 Each run gets a database of its own, so it never touches the data of the running stack.
 """
 
 import base64
 import json
-import os
 import sys
 import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
@@ -38,8 +37,6 @@ def stack_settings() -> dict[str, str]:
 
 
 def server_url() -> str:
-    if url := os.environ.get("HUB_TEST_DATABASE_URL"):
-        return url
     env = stack_settings()
     return (
         f"postgresql+asyncpg://{env['POSTGRES_USER']}:{env['POSTGRES_PASSWORD']}"
@@ -178,7 +175,10 @@ async def sftp_server(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterator
 
     def in_own_folder(channel: asyncssh.SSHServerChannel[bytes]) -> asyncssh.SFTPServer:
         user = channel.get_connection().get_extra_info("username")
-        return asyncssh.SFTPServer(channel, chroot=str(root / user).encode())
+        folder = str(root / user)
+        if sys.platform == "win32":  # asyncssh wants a local path as text there, and as bytes here
+            return asyncssh.SFTPServer(channel, chroot=folder)
+        return asyncssh.SFTPServer(channel, chroot=folder.encode())
 
     server = await asyncssh.listen(
         "127.0.0.1",

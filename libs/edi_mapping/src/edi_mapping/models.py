@@ -1,4 +1,4 @@
-"""The canonical documents: one shape for every partner, which is what the ERP receives.
+"""The canonical documents: one shape for every partner, which is what the ERP receives and sends.
 
 Amounts and quantities are written as text in JSON ("0.89"), so no program that reads them can
 turn them into an inexact floating-point number.
@@ -92,6 +92,36 @@ class Invoice(Canonical):
     total: Decimal = Field(description="What the buyer has to pay")
 
 
+Decision = Literal["accepted", "changed", "rejected"]
+
+
+class ResponseLine(Canonical):
+    number: Text
+    sku: Text = Field(description="Our own item number")
+    gtin: Text | None = None
+    decision: Decision
+    ordered: Quantity
+    confirmed: Annotated[Decimal, Field(ge=0)] = Field(description="What will be delivered")
+    unit: Text
+    unit_price: Decimal | None = None
+
+
+class OrderResponse(Canonical):
+    """The ERP's answer to an order. It goes the other way: from us to the partner."""
+
+    document_type: Literal["order_response"] = "order_response"
+    number: Text
+    issued: date
+    order_number: Text
+    decision: Decision
+    reason: Text | None = Field(default=None, description="Why it was changed or rejected")
+    delivery: date | None = Field(default=None, description="The promised day")
+    currency: Currency | None = None
+    buyer: Party
+    supplier: Party
+    lines: list[ResponseLine] = Field(min_length=1)
+
+
 type Document = Order | DespatchAdvice | Invoice
 
 DOCUMENTS: dict[str, type[Document]] = {
@@ -99,3 +129,4 @@ DOCUMENTS: dict[str, type[Document]] = {
     "DESADV": DespatchAdvice,
     "INVOIC": Invoice,
 }
+"""What we receive, by message type."""

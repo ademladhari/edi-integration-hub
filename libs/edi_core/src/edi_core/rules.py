@@ -129,20 +129,37 @@ def check_business_rules(
     today: date,
     ordered: Mapping[str, Mapping[str, Decimal]] | None = None,
 ) -> tuple[Issue, ...]:
-    """Every broken business rule, in file order. Meant for files that `validate` accepts.
+    """Every broken business rule, in file order. Meant for messages that `validate` accepts: see
+    `sound_part` for a file in which only some are.
 
     `ordered` holds the open quantities of known orders, as `read_ordered_quantities` returns.
+    Several despatch advices in one file share them.
     """
-    context = Context(today, directory.codes["2379"], ordered or {})
+    still_open = {order: dict(items) for order, items in (ordered or {}).items()}
+    context = Context(today, directory.codes["2379"], still_open)
     issues = list(_check_envelope(interchange, settings, context))
     for message in interchange.messages:
         if tree := arrange(message, directory):
+            found: list[Issue] = []
             for name, rule in RULES.items():
                 setting = settings[name]
                 if setting.severity is not None:
-                    found = rule.check(tree, setting.values, context)
-                    issues += [replace(issue, severity=setting.severity) for issue in found]
+                    broken = rule.check(tree, setting.values, context)
+                    found += [replace(issue, severity=setting.severity) for issue in broken]
+            issues += found
+            if not any(issue.severity is Severity.ERROR for issue in found):
+                _use_up(still_open, checks.despatched_quantities(tree))
     return tuple(sorted(issues, key=lambda issue: issue.position.segment))
+
+
+def _use_up(
+    still_open: dict[str, dict[str, Decimal]], despatched: Mapping[str, Mapping[str, Decimal]]
+) -> None:
+    """Take what an accepted message despatches off the open quantities."""
+    for order, items in despatched.items():
+        if order in still_open:
+            for item, quantity in items.items():
+                still_open[order][item] = still_open[order].get(item, Decimal(0)) - quantity
 
 
 def read_ordered_quantities(

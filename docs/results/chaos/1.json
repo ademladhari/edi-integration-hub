@@ -1,0 +1,69 @@
+{
+  "number": 1,
+  "title": "The ERP is down for ten minutes",
+  "expected": "Partners notice nothing. Messages are tried for a good minute, then they are dead, and an alert comes. After the ERP is back, resending delivers all of them, each one once.",
+  "action": "Stop the ERP, start it again after ten minutes, and follow the runbook.",
+  "started": "2026-12-27 18:50",
+  "diary": [
+    [
+      0.0,
+      "steady traffic, 5 messages a second from partners A and B"
+    ],
+    [
+      31.1,
+      "the ERP is stopped"
+    ],
+    [
+      192.1,
+      "email: ALERT: DeadLetterNotEmpty"
+    ],
+    [
+      193.1,
+      "an operator reads DeadLetterNotEmpty: no answer from the ERP, so wait for it"
+    ],
+    [
+      252.1,
+      "email: ALERT: DeadLetterNotEmpty"
+    ],
+    [
+      412.1,
+      "email: ALERT: QueueBacklogGrowing"
+    ],
+    [
+      631.8,
+      "after ten minutes, the ERP is back"
+    ],
+    [
+      637.5,
+      "resent a single dead message first, as the runbook says"
+    ],
+    [
+      656.6,
+      "resent 98 more, a hundred at a time"
+    ],
+    [
+      672.2,
+      "email: Over: DeadLetterNotEmpty"
+    ],
+    [
+      683.5,
+      "recovered after 31 s, and calm since then"
+    ],
+    [
+      712.2,
+      "email: Over: QueueBacklogGrowing"
+    ]
+  ],
+  "recovery_seconds": 31.0,
+  "count": [
+    "1167 files sent, 29 of them second copies",
+    "3478 good messages, 3478 documents in the ERP",
+    "0 messages with an error",
+    "1215 order responses, 1215 confirmed",
+    "1138 CONTRL answers",
+    "10 min 51 s from upload to ERP for the slowest one",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": [],
+  "screenshot": "1-overview.png"
+}

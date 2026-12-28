@@ -2,6 +2,7 @@
 
 import hashlib
 import shutil
+import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,14 +13,15 @@ import httpx
 import pytest
 from aio_pika.abc import AbstractChannel
 from fastapi import FastAPI
+from sqlalchemy import update
 
 from edi_core import load_directory
 from hub_api.app import create_app
 from hub_api.settings import ApiSettings
 from hub_common import queues
 from hub_common.archive import Archive
-from hub_common.db import Sessions
-from hub_common.lifecycle import Status, change_status, record_received
+from hub_common.db import Sessions, connect
+from hub_common.lifecycle import Status, change_status, record_created, record_received
 from hub_common.models import DeliveryAttempt, Interchange, Message, Partner
 from hub_common.settings import HubSettings
 from hub_common.sftp import open_account
@@ -313,6 +315,22 @@ async def test_reprocess_after_the_mapping_was_corrected(
     assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "MAPPED"
 
 
+async def test_reprocess_after_the_rules_were_corrected(hub: Hub, channel: AbstractChannel) -> None:
+    """This file was never checked, so it must not skip the check now."""
+    rules = hub.folder / "rules.yaml"
+    good = rules.read_text()
+    rules.write_text("rules: [")
+    message_id = await hub.receive(sample("invalid/business/order-line-total"))
+    assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "FAILED"
+    rules.write_text(good)
+    result = await hub.client.post("/api/messages/reprocess", json={"ids": [message_id]})
+    assert result.json()["done"] == [message_id]
+    assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "RECEIVED"
+    (entry,) = await drain(channel, queues.RECEIVED)
+    await hub.processor.process(UUID(entry["interchange_id"]))
+    assert (await hub.get(f"/api/messages/{message_id}"))["status"] == "REJECTED"
+
+
 async def test_if_the_queue_is_away_nothing_changes(
     hub: Hub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -354,12 +372,13 @@ async def test_alerts(hub: Hub, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -
     def answer(request: httpx.Request) -> httpx.Response:
         alert = {
             "labels": {"alertname": "DeadMessages", "severity": "critical"},
-            "annotations": {"summary": "3 messages are dead"},
+            "annotations": {"summary": "3 messages are dead", "runbook_url": "https://hub/page"},
             "startsAt": "2026-12-26T10:00:00Z",
             "status": {"state": "active"},
         }
         silenced = alert | {"status": {"state": "suppressed"}}
-        return httpx.Response(200, json=[alert, silenced])
+        odd = alert | {"annotations": {"summary": "odd", "runbook_url": "javascript:alert(1)"}}
+        return httpx.Response(200, json=[alert, silenced, odd])
 
     fake = httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://alerts")
     services = app.state.services
@@ -368,14 +387,146 @@ async def test_alerts(hub: Hub, app: FastAPI, monkeypatch: pytest.MonkeyPatch) -
     ))  # fmt: skip
     found = await hub.get("/api/alerts")
     assert found["reachable"] is True
-    assert [(a["name"], a["severity"], a["summary"]) for a in found["alerts"]] == [
-        ("DeadMessages", "critical", "3 messages are dead")
+    assert [(a["severity"], a["summary"], a["runbook_url"]) for a in found["alerts"]] == [
+        ("critical", "3 messages are dead", "https://hub/page"),
+        ("critical", "odd", None),
     ]
 
 
+async def ours(hub: Hub, order: str, *statuses: Status, minutes: int = 0) -> str:
+    """An order response to this order that went through these statuses, some minutes ago."""
+    data = sample("valid/messages/orders")
+    async with hub.sessions.begin() as session:
+        interchange = Interchange(
+            id=uuid4(), partner_id=hub.partner, direction="out", control_reference=uuid4().hex,
+            sha256=uuid4().hex, archive_path=hub.archive.store(hub.partner, uuid4().hex, data),
+            size=len(data), source_name="ORDRSP_1.edi", source_modified=0,
+        )  # fmt: skip
+        session.add(interchange)
+        await session.flush()
+        message = Message(
+            id=uuid4(), interchange_id=interchange.id, position=1, partner_id=hub.partner,
+            message_type="ORDRSP", document_number="OR-1", order_number="PO-1", answers=UUID(order),
+        )  # fmt: skip
+        record_created(session, message, "outbound")
+        for status in statuses:
+            await session.flush()
+            change_status(session, message, status, "outbound")
+        await session.flush()
+        past = datetime.now(UTC) - timedelta(minutes=minutes)
+        await session.execute(
+            update(Message).where(Message.id == message.id).values(updated_at=past)
+        )
+    return str(message.id)
+
+
+CHECKED, SENT, REFUSED = Status.VALIDATED, Status.SENT, Status.REJECTED
+
+
+async def test_a_message_from_us_and_its_order_point_at_each_other(hub: Hub) -> None:
+    order = await hub.order("PO-1")
+    answer = await ours(hub, order, CHECKED, SENT)
+    found = await hub.get(f"/api/messages/{answer}")
+    assert (found["direction"], found["status"]) == ("out", "SENT")
+    assert [(one["id"], one["message_type"]) for one in found["related"]] == [(order, "ORDERS")]
+    (other,) = (await hub.get(f"/api/messages/{order}"))["related"]
+    assert (other["id"], other["document_number"], other["status"]) == (answer, "OR-1", "SENT")
+    assert await hub.search(direction="out") == ["OR-1"]
+    assert await hub.search(direction="in") == ["PO-1"]
+
+
+async def test_a_message_from_us_may_have_no_file_yet(hub: Hub) -> None:
+    answer = await ours(hub, await hub.order())
+    async with hub.sessions.begin() as session:
+        message = await session.get_one(Message, UUID(answer))
+        file = await session.get_one(Interchange, message.interchange_id)
+        file.archive_path = ""
+    assert (await hub.client.get(f"/api/messages/{answer}/content")).status_code == 404
+    assert (await hub.client.get(f"/api/messages/{answer}/file")).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("action", "before", "after"),
+    [
+        ("resend", [CHECKED, SENT], "VALIDATED"),
+        ("resend", [CHECKED], None),
+        ("resend", [CHECKED, SENT, Status.ACKNOWLEDGED], None),
+        ("reprocess", [Status.FAILED], "CREATED"),
+        ("reprocess", [CHECKED, SENT, REFUSED], "CREATED"),
+        ("reprocess", [CHECKED, SENT], None),
+    ],
+)
+async def test_actions_on_messages_from_us(
+    hub: Hub, channel: AbstractChannel, action: str, before: list[Status], after: str | None
+) -> None:
+    answer = await ours(hub, await hub.order(), *before)
+    await drain(channel, queues.MAPPED)
+    result = await hub.client.post(f"/api/messages/{action}", json={"ids": [answer]})
+    assert result.json()["done"] == ([answer] if after else [])
+    found = await hub.get(f"/api/messages/{answer}")
+    assert found["status"] == (after or before[-1])
+    if after:
+        assert found["events"][-1]["detail"] == {"by": "api-key"}
+    else:
+        assert result.json()["skipped"][0]["reason"].startswith(f"it is {before[-1]}, not ")
+    # The outbound service looks by itself. The other services must not get to see it.
+    assert await drain(channel, queues.MAPPED) == await drain(channel, queues.RECEIVED) == []
+
+
+async def test_messages_from_us_are_not_the_partners(hub: Hub) -> None:
+    order = await hub.order()
+    for last in ([], [REFUSED], [Status.ACKNOWLEDGED]):
+        await ours(hub, order, CHECKED, SENT, *last)
+    (own,) = [p for p in await hub.get("/api/partners") if p["id"] == hub.partner]
+    assert (own["messages"], own["rejected"], own["unconfirmed"]) == (1, 0, 2)
+
+
+async def test_metrics_about_messages_from_us(hub: Hub, visitor: httpx.AsyncClient) -> None:
+    label = f'{{partner="{hub.partner}"}}'
+    since = f"hub_outbound_waiting_since_timestamp_seconds{label}"
+    order = await hub.order()
+    found = samples(await visitor.get("/metrics"))
+    assert since not in found
+    assert found[f"hub_outbound_refused{label}"] == 0
+    await ours(hub, order, CHECKED, SENT, minutes=30)
+    await ours(hub, order, minutes=20)  # it never got to the outbox, which is no better
+    await ours(hub, order, CHECKED, SENT, Status.ACKNOWLEDGED, minutes=90)
+    await ours(hub, order, CHECKED, SENT, REFUSED, minutes=90)
+    found = samples(await visitor.get("/metrics"))
+    assert abs(time.time() - 30 * 60 - found[since]) < 10
+    assert found[f"hub_outbound_refused{label}"] == 1
+    assert found[f'hub_open_messages{{partner="{hub.partner}",status="SENT"}}'] == 1
+
+
 async def test_health_and_metrics(hub: Hub, visitor: httpx.AsyncClient) -> None:
+    before = time.time()
     await hub.kill(await hub.order())
     assert (await visitor.get("/health")).json() == {"status": "ok"}
-    text = (await visitor.get("/metrics")).text
-    (line,) = [x for x in text.splitlines() if x.startswith('hub_open_messages{status="DEAD"}')]
-    assert float(line.split()[-1]) >= 1
+    found = samples(await visitor.get("/metrics"))
+    assert found[f'hub_open_messages{{partner="{hub.partner}",status="DEAD"}}'] == 1
+    assert found[f'hub_open_messages{{partner="{hub.partner}",status="FAILED"}}'] == 0
+    last = found[f'hub_partner_last_message_timestamp_seconds{{partner="{hub.partner}"}}']
+    assert before - 5 < last < time.time() + 5
+    assert found["hub_database_up"] == 1
+
+
+async def test_without_a_database_the_metrics_say_so(
+    app: FastAPI, visitor: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Numbers from before the trouble would look like the truth."""
+    services = app.state.services
+    engine, away = connect("postgresql+asyncpg://nobody:none@127.0.0.1:1/none")
+    monkeypatch.setattr(app.state, "services", type(services)(
+        away, services.archive, services.directory, services.actions, services.alertmanager
+    ))  # fmt: skip
+    found = samples(await visitor.get("/metrics"))
+    assert found["hub_database_up"] == 0
+    stale = ("hub_open", "hub_partner", "hub_outbound_waiting", "hub_outbound_refused")
+    assert not [name for name in found if name.startswith(stale)]
+    await engine.dispose()
+
+
+def samples(response: httpx.Response) -> dict[str, float]:
+    assert response.status_code == 200
+    lines = [line for line in response.text.splitlines() if not line.startswith("#")]
+    return {name: float(value) for name, value in (line.rsplit(" ", 1) for line in lines)}

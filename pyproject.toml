@@ -36,6 +36,8 @@ dev = [
     "ruff>=0.17.8",
     "types-jsonschema>=4.23",
     "types-pyyaml>=6.0",
+    "psutil>=7.2.2",
+    "types-psutil>=7.2.2.20261223",
 ]
 
 [tool.uv]
@@ -59,7 +61,7 @@ hub-processor = { workspace = true }
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["libs/*/src", "services/*/src", "tools/stack"]
+src = ["libs/*/src", "services/*/src", "tools/stack", "tools/generator", "tools/loadtest", "tools/chaos"]
 
 [tool.ruff.format]
 line-ending = "lf"
@@ -74,6 +76,9 @@ files = ["libs", "services", "tests", "tools"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 mypy_path = [
+    "tools/chaos",
+    "tools/generator",
+    "tools/loadtest",
     "tools/stack",
     "libs/edi_cli/src",
     "libs/edi_core/src",
@@ -89,7 +94,7 @@ mypy_path = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]
-pythonpath = ["tools/stack"]
+pythonpath = ["tools/stack", "tools/generator", "tools/loadtest", "tools/chaos"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 filterwarnings = ["error"]
 xfail_strict = true

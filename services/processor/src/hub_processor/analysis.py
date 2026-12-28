@@ -4,36 +4,38 @@ Nothing here touches the database or the network, so every decision can be teste
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
 
 from edi_core import (
     AcknowledgementError,
     Directory,
     EdifactSyntaxError,
+    ErrorCode,
     Interchange,
     Issue,
     Message,
     RuleSettings,
     Segment,
     Severity,
+    Verdict,
     acknowledge,
     arrange,
     check_business_rules,
     parse,
     read_despatched_quantities,
     read_header,
+    read_verdict,
     reasons_to_reject,
     serialize,
+    sound_part,
     validate,
 )
 from edi_mapping import Selector
 
 DOCUMENT_NUMBER = Selector.read("BGM 2")
 ORDER_REFERENCE = Selector.read("RFF[ON] 1.2")
-REFERENCE_FORMAT = "H{:08d}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +51,8 @@ class Finding:
     reference: str = ""
     document_number: str = ""
     order_number: str = ""
+    despatched_orders: tuple[str, ...] = ()
+    """For an accepted despatch advice, every order that it takes goods from."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,17 +63,20 @@ class ReadFile:
     header: Segment | None
     """What is known of UNB, to answer a file that can't be read."""
     syntax_issues: tuple[Issue, ...]
+    sound: Interchange | None = None
+    """The messages with the right syntax. Only their contents can be trusted and checked."""
 
 
 def despatched_orders(file: ReadFile, directory: Directory) -> set[str]:
     """The orders that the despatch advices of this file refer to."""
-    messages = file.interchange.messages if file.interchange else ()
-    return {
-        order
-        for message in messages
-        if message.header.value(2) == "DESADV"
-        for order in read_despatched_quantities(message, directory)
-    }
+    messages = file.sound.messages if file.sound else ()
+    return {order for message in messages for order in _orders_of(message, directory)}
+
+
+def _orders_of(message: Message, directory: Directory) -> tuple[str, ...]:
+    if message.header.value(2) != "DESADV":
+        return ()
+    return tuple(read_despatched_quantities(message, directory))
 
 
 def read_file(data: bytes, directory: Directory) -> ReadFile:
@@ -78,7 +85,16 @@ def read_file(data: bytes, directory: Directory) -> ReadFile:
         interchange = parse(data)
     except EdifactSyntaxError as error:
         return ReadFile(None, read_header(data), (error.issue,))
-    return ReadFile(interchange, interchange.header, validate(interchange, directory))
+    issues = validate(interchange, directory)
+    sound = sound_part(interchange, issues, directory)
+    return ReadFile(interchange, interchange.header, issues, sound)
+
+
+def first_message(file: ReadFile, directory: Directory) -> Finding | None:
+    """What the first message says about itself, before anything is checked."""
+    if file.interchange is None or not file.interchange.messages:
+        return None
+    return _describe(file.interchange.messages[0], False, (), directory)
 
 
 def judge(
@@ -92,9 +108,8 @@ def judge(
     interchange, issues = file.interchange, file.syntax_issues
     if interchange is None:
         return [Finding(None, False, issues)], issues
-    if not any(issue.severity is Severity.ERROR for issue in issues):
-        # Business rules only make sense once the syntax is right.
-        issues += check_business_rules(interchange, directory, settings, now.date(), ordered)
+    if file.sound:
+        issues += check_business_rules(file.sound, directory, settings, now.date(), ordered)
     if not interchange.messages:
         return [Finding(None, False, issues)], issues
     reasons = reasons_to_reject(interchange, issues, directory)
@@ -107,6 +122,22 @@ def judge(
         )
         findings.append(_describe(message, not errors, errors + warnings, directory))
     return findings, issues
+
+
+def verdict_of(finding: Finding, directory: Directory) -> Verdict | None:
+    """What an accepted CONTRL says about a file of ours. None for every other message."""
+    if finding.message is None or not finding.accepted or finding.message_type != "CONTRL":
+        return None
+    return read_verdict(finding.message, directory)
+
+
+def refuse_unknown_reference(finding: Finding, verdict: Verdict) -> Finding:
+    """A CONTRL about a file that we never sent."""
+    assert finding.message is not None
+    response = next(one for one in finding.message.body if one.tag == "UCI")
+    text = f"we sent this partner no file with the reference {verdict.reference!r}"
+    issue = Issue(ErrorCode.UNKNOWN_REFERENCE, text, response.position, "UCI", 1)
+    return replace(finding, accepted=False, issues=(*finding.issues, issue))
 
 
 def _is_about(issue: Issue, message: Message) -> bool:
@@ -126,7 +157,8 @@ def _describe(
         if message_type == "ORDERS":
             order = number
     reference = message.header.value(1).strip()
-    return Finding(message, accepted, issues, message_type, reference, number, order)
+    despatched = _orders_of(message, directory) if accepted else ()
+    return Finding(message, accepted, issues, message_type, reference, number, order, despatched)
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,8 +171,9 @@ class Answer:
 
 def answer(
     file: ReadFile, issues: tuple[Issue, ...], directory: Directory, reference: str, now: datetime
-) -> Answer | str:
-    """The answer to a file, or the reason why there is none."""
+) -> Answer | str | None:
+    """The answer to a file, or the reason why there is none. None for a CONTRL: it is an answer
+    itself, so no answer is expected."""
     subject = file.interchange or file.header
     if subject is None:
         return "the file has no readable UNB, so nobody can be answered"
@@ -149,22 +182,6 @@ def answer(
     except AcknowledgementError as error:
         return str(error)
     if contrl is None:
-        return "CONTRL is never answered with CONTRL"
+        return None
     accepted = not any(issue.severity is Severity.ERROR for issue in issues)
     return Answer(serialize(contrl), accepted)
-
-
-def issue_as_json(issue: Issue) -> dict[str, Any]:
-    """What the dashboard needs to show the error and to find the place in the file."""
-    return {
-        "code": issue.code,
-        "message": issue.message,
-        "severity": issue.severity,
-        "tag": issue.tag,
-        "segment": issue.position.segment,
-        "line": issue.position.line,
-        "offset": issue.position.offset,
-        "element": issue.element,
-        "component": issue.component,
-        "after": issue.after,
-    }

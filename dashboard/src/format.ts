@@ -9,12 +9,18 @@ export const STATUSES: Record<Status, string> = {
   DUPLICATE: "Duplicate",
   FAILED: "Failed",
   DEAD: "Dead",
+  MATCHED: "Matched",
+  CREATED: "Created",
+  SENT: "Sent",
+  ACKNOWLEDGED: "Confirmed",
 };
 
 export const TYPES: Record<string, string> = {
   ORDERS: "Order",
   DESADV: "Despatch advice",
   INVOIC: "Invoice",
+  ORDRSP: "Order response",
+  CONTRL: "Confirmation",
 };
 
 /** The kind of message in words, or its code if we have no word for it. */

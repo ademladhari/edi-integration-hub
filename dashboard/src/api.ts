@@ -8,11 +8,17 @@ export type Status =
   | "FAILED"
   | "MAPPED"
   | "DELIVERED"
-  | "DEAD";
+  | "DEAD"
+  | "MATCHED"
+  | "CREATED"
+  | "SENT"
+  | "ACKNOWLEDGED";
 
 export interface MessageSummary {
   id: string;
   partner_id: string;
+  /** "in" comes from the partner, "out" from us. */
+  direction: "in" | "out";
   message_type: string;
   document_number: string;
   order_number: string;
@@ -73,6 +79,8 @@ export interface MessageDetail extends MessageSummary {
     sent_at: string | null;
   } | null;
   duplicate_of: string | null;
+  /** What it answers, and what answers it. */
+  related: { id: string; message_type: string; document_number: string; status: Status }[];
 }
 
 export interface Value {
@@ -107,11 +115,18 @@ export interface PartnerHealth {
   rejected: number;
   open_failed: number;
   open_dead: number;
+  unconfirmed: number;
 }
 
 export interface Alerts {
   reachable: boolean;
-  alerts: { name: string; severity: string; summary: string; since: string }[];
+  alerts: {
+    name: string;
+    severity: string;
+    summary: string;
+    runbook_url: string | null;
+    since: string;
+  }[];
 }
 
 export interface Outcome {

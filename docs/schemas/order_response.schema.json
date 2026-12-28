@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Party": {
+      "additionalProperties": false,
+      "properties": {
+        "gln": {
+          "minLength": 1,
+          "title": "Gln",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "street": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Street"
+        },
+        "city": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "City"
+        },
+        "postal_code": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Postal Code"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        }
+      },
+      "required": [
+        "gln"
+      ],
+      "title": "Party",
+      "type": "object"
+    },
+    "ResponseLine": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "minLength": 1,
+          "title": "Number",
+          "type": "string"
+        },
+        "sku": {
+          "description": "Our own item number",
+          "minLength": 1,
+          "title": "Sku",
+          "type": "string"
+        },
+        "gtin": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gtin"
+        },
+        "decision": {
+          "enum": [
+            "accepted",
+            "changed",
+            "rejected"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "ordered": {
+          "title": "Ordered",
+          "type": "string"
+        },
+        "confirmed": {
+          "description": "What will be delivered",
+          "title": "Confirmed",
+          "type": "string"
+        },
+        "unit": {
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        },
+        "unit_price": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit Price"
+        }
+      },
+      "required": [
+        "number",
+        "sku",
+        "decision",
+        "ordered",
+        "confirmed",
+        "unit"
+      ],
+      "title": "ResponseLine",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The ERP's answer to an order. It goes the other way: from us to the partner.",
+  "properties": {
+    "document_type": {
+      "const": "order_response",
+      "default": "order_response",
+      "title": "Document Type",
+      "type": "string"
+    },
+    "number": {
+      "minLength": 1,
+      "title": "Number",
+      "type": "string"
+    },
+    "issued": {
+      "format": "date",
+      "title": "Issued",
+      "type": "string"
+    },
+    "order_number": {
+      "minLength": 1,
+      "title": "Order Number",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "accepted",
+        "changed",
+        "rejected"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Why it was changed or rejected",
+      "title": "Reason"
+    },
+    "delivery": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The promised day",
+      "title": "Delivery"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Currency"
+    },
+    "buyer": {
+      "$ref": "#/$defs/Party"
+    },
+    "supplier": {
+      "$ref": "#/$defs/Party"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/ResponseLine"
+      },
+      "minItems": 1,
+      "title": "Lines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "number",
+    "issued",
+    "order_number",
+    "decision",
+    "buyer",
+    "supplier",
+    "lines"
+  ],
+  "title": "OrderResponse",
+  "type": "object"
+}

@@ -191,6 +191,10 @@ select {
   color: var(--ink);
 }
 
+.alerts a {
+  color: inherit;
+}
+
 .alerts .since {
   opacity: 0.85;
 }

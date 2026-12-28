@@ -20,7 +20,8 @@ class Position:
 class ErrorCode(StrEnum):
     """Every problem the library reports."""
 
-    # The file can't be read, so there is no tree (raised by parse).
+    # The file can't be read, so there is no tree (raised by parse). A zero byte inside a value is
+    # also an INVALID_CHARACTER, but the file stays readable (listed by validate).
     EMPTY_FILE = "EMPTY_FILE"
     INVALID_UNA = "INVALID_UNA"
     MISSING_UNB = "MISSING_UNB"
@@ -64,6 +65,9 @@ class ErrorCode(StrEnum):
     INVALID_GLN = "INVALID_GLN"
     DUPLICATE_LINE_NUMBER = "DUPLICATE_LINE_NUMBER"
     DESPATCHED_TOO_MUCH = "DESPATCHED_TOO_MUCH"
+
+    # A CONTRL answers something that was never sent (found by whoever knows what was sent).
+    UNKNOWN_REFERENCE = "UNKNOWN_REFERENCE"
 
 
 class Severity(StrEnum):
@@ -141,6 +145,7 @@ CONTRL_CODES = MappingProxyType(
         ErrorCode.INVALID_GLN: SyntaxErrorCode.INVALID_VALUE,
         ErrorCode.DUPLICATE_LINE_NUMBER: SyntaxErrorCode.DUPLICATE_DETECTED,
         ErrorCode.DESPATCHED_TOO_MUCH: SyntaxErrorCode.INVALID_VALUE,
+        ErrorCode.UNKNOWN_REFERENCE: SyntaxErrorCode.REFERENCES_DO_NOT_MATCH,
     }
 )
 

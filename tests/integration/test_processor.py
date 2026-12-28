@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import re
 import shutil
 import time
 from pathlib import Path
@@ -124,6 +125,22 @@ def valid(name: str) -> bytes:
     return (VALID / f"{name}.edi").read_bytes()
 
 
+def messages_of(data: bytes) -> bytes:
+    """A file without its envelope."""
+    return data[data.index(b"UNH+") : data.index(b"UNZ+")]
+
+
+def file_of(*messages: bytes) -> bytes:
+    """One file that holds these messages, numbered from 1."""
+    data = valid("orders")
+    body = b"".join(
+        re.sub(rb"UNT\+(\d+)\+1'", rb"UNT+\g<1>+%d'" % n, one.replace(b"UNH+1+", b"UNH+%d+" % n))
+        for n, one in enumerate(messages, 1)
+    )
+    end = data[data.index(b"UNZ+") :].replace(b"UNZ+1+", b"UNZ+%d+" % len(messages))
+    return data[: data.index(b"UNH+")] + body + end
+
+
 # --- Results --------------------------------------------------------------------------------
 
 
@@ -203,6 +220,71 @@ async def test_one_bad_order_does_not_stop_the_others(setup: Setup) -> None:
     assert b"UCM+2+" in answer
 
 
+async def test_a_broken_neighbour_does_not_hide_a_wrong_invoice(setup: Setup) -> None:
+    """The invoice's total is wrong. That must be found although another message can't be read."""
+    order = messages_of(valid("orders")).replace(b"QTY+21:500", b"QTY+21:5OO")
+    invoice = messages_of(valid("invoic"))
+    wrong = re.sub(rb"MOA\+77:[0-9.]+", b"MOA+77:99999.00", invoice)
+    assert wrong != invoice
+    interchange_id = await setup.process(file_of(order, wrong))
+    _, message = await setup.messages(interchange_id)
+    assert await setup.statuses(interchange_id) == ["REJECTED", "REJECTED"]
+    assert [issue["code"] for issue in message.issues] == ["WRONG_INVOICE_TOTAL"]
+    assert await setup.queued() == []
+    (answer,) = setup.outbox()
+    assert answer.count(b"UCM+") == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "old"),
+    [
+        ("desadv", b"ON:PO-2026-1001"),
+        ("orders", b"PO-2026-1001"),
+        ("orders", b"UNH+1"),
+        ("orders", b"UN'"),
+        ("orders", b"ORD0001"),
+        ("orders", b"9521000000018:14"),
+    ],
+)
+async def test_a_zero_byte_is_rejected_wherever_it_is(setup: Setup, name: str, old: bytes) -> None:
+    """PostgreSQL can't store one, so it must never get that far."""
+    data = valid(name).replace(old, old[:-1] + b"\x00" + old[-1:])
+    interchange_id = await setup.process(data)
+    (message,) = await setup.messages(interchange_id)
+    assert message.status == Status.REJECTED
+    assert "INVALID_CHARACTER" in [issue["code"] for issue in message.issues]
+
+
+async def test_with_broken_rules_a_file_waits_until_they_are_corrected(setup: Setup) -> None:
+    rules = setup.folder / "rules.yaml"
+    good = rules.read_text()
+    rules.write_text("rules:\n  line-amuont: off\n")
+    interchange_id = await setup.process(interchange_of(2))
+    (message,) = await setup.messages(interchange_id)
+    assert (message.status, message.document_number) == (Status.FAILED, "PO-1")
+    async with setup.sessions() as session:
+        event = await session.scalar(
+            select(MessageEvent)
+            .where(MessageEvent.message_id == message.id)
+            .order_by(MessageEvent.id.desc())
+            .limit(1)
+        )
+    assert event is not None
+    assert "rules.yaml: unknown rules: line-amuont" in event.detail["error"]
+    assert await setup.queued() == []
+    assert setup.outbox() == [], "we can't say yet whether the file is right"
+    # An order that wasn't checked is no basis for a despatch advice.
+    rules.write_text(good)
+    notice = valid("desadv").replace(b"PO-2026-1001", b"PO-1").replace(b"+12:500", b"+12:999")
+    assert await setup.statuses(await setup.process(notice)) == ["MAPPED"]
+
+    async with setup.sessions.begin() as session:
+        again = await session.get_one(Message, message.id)
+        change_status(session, again, Status.RECEIVED, "api")
+    await setup.processor.process(interchange_id)
+    assert await setup.statuses(interchange_id) == ["MAPPED", "MAPPED"]
+
+
 async def test_a_mapping_error_fails_the_message_until_the_mapping_is_fixed(setup: Setup) -> None:
     products = setup.folder / "products.csv"
     good = products.read_text()
@@ -269,6 +351,38 @@ async def test_if_an_order_number_is_used_twice_the_newest_order_counts(setup: S
     await setup.process(valid("orders"))
     assert await setup.statuses(await setup.process(more)) == ["MAPPED"]
     assert await setup.statuses(await setup.process(despatch(1, 700))) == ["MAPPED"]
+
+
+async def test_one_despatch_for_two_orders_uses_up_both(setup: Setup) -> None:
+    one, two = (
+        messages_of(valid("orders")).replace(b"PO-2026-1001", n) for n in (b"PO-1", b"PO-2")
+    )
+    await setup.process(file_of(one, two))
+    # The header names PO-1. The butter on the second line belongs to PO-2.
+    mixed = valid("desadv").replace(b"PO-2026-1001", b"PO-1")
+    mixed = mixed.replace(b"QTY+12:120:PCE'", b"QTY+12:120:PCE'RFF+ON:PO-2'")
+    mixed = mixed.replace(b"UNT+16+", b"UNT+17+")
+    assert await setup.statuses(await setup.process(mixed)) == ["MAPPED"]
+    again = despatch(2, 500).replace(b"PO-2026-1001", b"PO-2")
+    (message,) = await setup.messages(await setup.process(again))
+    assert message.status == Status.REJECTED
+    assert [issue["message"] for issue in message.issues] == [
+        "120 of item 9522000010021 are despatched, but order PO-2 has 0"
+    ]
+
+
+async def test_two_despatches_in_one_file_cannot_both_take_the_last_item(setup: Setup) -> None:
+    await setup.process(valid("orders"))
+    notice = messages_of(valid("desadv"))
+    both = await setup.process(file_of(notice, notice))
+    assert await setup.statuses(both) == ["MAPPED", "REJECTED"]
+
+
+async def test_a_rejected_order_beside_the_real_one_does_not_count(setup: Setup) -> None:
+    """Both have the same number, and only the second is broken."""
+    order = messages_of(valid("orders"))
+    await setup.process(file_of(order, order.replace(b"QTY+21:500", b"QTY+21:5OO")))
+    assert await setup.statuses(await setup.process(despatch(1, 500))) == ["MAPPED"]
 
 
 async def test_two_despatches_at_once_cannot_both_take_the_last_item(setup: Setup) -> None:

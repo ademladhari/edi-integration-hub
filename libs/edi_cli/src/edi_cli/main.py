@@ -28,6 +28,7 @@ from edi_core import (
     read_ordered_quantities,
     read_rule_settings,
     serialize,
+    sound_part,
     validate,
 )
 from edi_core.charsets import PYTHON_CODECS
@@ -160,7 +161,7 @@ def _ack(options: argparse.Namespace) -> int:
 def _examine(
     data: bytes, options: argparse.Namespace, directory: Directory
 ) -> tuple[Interchange | Segment | None, tuple[Issue, ...]]:
-    """Read and check a file. Business rules only make sense once the syntax is right."""
+    """Read and check a file, with the same verdict as the processor."""
     settings = _rules(options.rules)
     ordered = _ordered(options.order, directory)
     try:
@@ -168,9 +169,9 @@ def _examine(
     except EdifactSyntaxError as error:
         return read_header(data), (error.issue,)
     issues = validate(tree, directory)
-    if not issues:
-        issues = check_business_rules(tree, directory, settings, date.today(), ordered)
-    return tree, issues
+    if sound := sound_part(tree, issues, directory):
+        issues += check_business_rules(sound, directory, settings, date.today(), ordered)
+    return tree, tuple(sorted(issues, key=lambda issue: issue.position.segment))
 
 
 def _tree_or_report(data: bytes, file: str) -> Interchange | None:

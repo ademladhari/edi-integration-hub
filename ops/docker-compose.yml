@@ -54,6 +54,13 @@ services:
       <<: *hub-environment
       HUB_ERP_URL: http://erp-mock:8000
 
+  outbound: # sends the ERP's answers to orders back to the partners
+    <<: *hub
+    command: ["python", "-m", "hub_outbound"]
+    environment:
+      <<: *hub-environment
+      HUB_ERP_URL: http://erp-mock:8000
+
   api: # the dashboard and what is behind it
     <<: *hub
     command: ["uvicorn", "--factory", "hub_api.app:app", "--host", "0.0.0.0", "--no-access-log"]
@@ -161,7 +168,7 @@ services:
   alertmanager:
     <<: *defaults
     image: prom/alertmanager:v0.35.1
-    labels: {edi-hub.config: "2"} # raise this after a change in its settings, so that `make up` applies it
+    labels: {edi-hub.config: "4"} # raise this after a change in its settings, so that `make up` applies it
     ports: ["127.0.0.1:${ALERTMANAGER_PORT}:9093"]
     volumes:
       - alertmanager-data:/alertmanager
@@ -181,10 +188,12 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?run make keys first}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
     ports: ["127.0.0.1:${GRAFANA_PORT}:3000"]
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
     mem_limit: 512m
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]

@@ -1,5 +1,6 @@
 """All the way to the ERP, also when the ERP is unreliable."""
 
+import asyncio
 from collections.abc import AsyncIterator
 
 import httpx
@@ -17,6 +18,7 @@ async def erp(stack: Stack) -> AsyncIterator[httpx.AsyncClient]:
     async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{stack.env['ERP_PORT']}") as client:
         yield client
         off = {"failure_rate": 0, "latency_ms": 0, "outage": False, "refuse_numbers": []}
+        off |= {"decisions": {}}
         (await client.patch("/admin/switches", json=off)).raise_for_status()
 
 
@@ -98,6 +100,15 @@ async def test_a_corrected_mapping_and_a_reprocess(
 ) -> None:
     table = ROOT / "mappings" / "partners" / "partner-a" / "products.csv"
     good = table.read_bytes()
+
+    async def nothing_on_its_way() -> None:
+        """The responses to the orders of other tests need this table as well."""
+        on_the_way = ("CREATED", "RECEIVED", "VALIDATED", "MAPPED")
+        query = "SELECT count(*) FROM messages WHERE status = ANY(%s)"
+        assert stack.rows(query, list(on_the_way)) == [{"count": 0}]
+
+    await asyncio.sleep(3)  # the hub asks the ERP for new answers every two seconds
+    await eventually(nothing_on_its_way)
     try:
         table.write_bytes(good.replace(b"9522000010021,BUTTER-250G\n", b""))
         await partner_a.upload_all(orders(run, 1))

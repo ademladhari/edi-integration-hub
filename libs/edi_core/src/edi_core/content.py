@@ -96,6 +96,10 @@ def _check_value(
             component,
         )
 
+    if "\x00" in value:
+        # In no character set is this text, and databases refuse to store it.
+        yield issue(ErrorCode.INVALID_CHARACTER, "holds a zero byte, which is not text")
+        return
     shown = f"{value[:20]!r}"
     length = len(value)
     if spec.format.kind == "n":

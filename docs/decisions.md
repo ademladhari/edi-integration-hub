@@ -397,7 +397,7 @@ for the version (D.3) and as a second source for the structure.
 ### Integration tests
 
 - **What:** `make integration` uses the servers of `make up`, but creates and drops a database of its
-  own. The CI job uses a PostgreSQL service container instead.
+  own. The CI job used a PostgreSQL service container instead, until step 23.
 - **pytest-asyncio** is new: the services are asynchronous, and pytest can't await tests by itself.
 
 ## Step 10 – Intake service
@@ -599,3 +599,386 @@ With a wait of 0.3 s, at most 0.9 s, and a delivery limit of 4:
 - Alertmanager put all alerts into one group, so a new one could wait five minutes. They are now grouped
   by name.
 - The smoke test uploaded a file ending in `.edi`, which the intake service rightly took.
+
+## Review of steps 1 to 15
+
+A review before step 16 found five bugs that the tests had missed. Each fix has a test that failed
+before it.
+
+### Business rules are checked message by message
+
+- **What:** `sound_part` leaves out the messages with syntax errors, and the business rules check the
+  rest. The processor and `edi validate` both use it.
+- **Why:** before, one syntax error anywhere switched the business rules off for the whole file. An
+  invoice with a wrong total was accepted if it stood beside a broken order.
+
+### A despatch advice remembers all of its orders
+
+- **What:** a new column, `despatched_orders`, with every order that its lines name (migration 0002).
+  Within one file, each accepted message also uses up what is open.
+- **Why:** before, only the order in the header counted, and two messages in one file were each
+  compared with the full order. Both let a partner despatch more than was ordered.
+- **Limit:** for messages from before the migration, only the order in the header is known.
+
+### A file that we can't check
+
+- **What:** if a partner's `rules.yaml` has a mistake, the file becomes FAILED, and the partner gets
+  no answer yet. Reprocess sends it back to RECEIVED, so it is checked from the start.
+- **Differs from the plan,** which draws neither RECEIVED to FAILED nor the way back.
+- **Why:** before, the file was tried again every second, forever, and no operator could see why.
+- **Rejected:** using the default rules instead. They could reject a correct file, and a negative
+  CONTRL can't be taken back.
+
+### One broken `partner.yaml` stops one partner
+
+- **What:** intake logs the mistake once, leaves that partner's files in the inbox, and carries on with
+  the others. The partner's row in the database stays as it is.
+- **Why:** before, intake crashed at every start, and no partner's files were collected.
+
+### Zero bytes are refused as an invalid character
+
+- **What:** a value with a zero byte is an `INVALID_CHARACTER`, CONTRL code 21, at its exact place.
+- **Why:** PostgreSQL can't store one, so such a file was tried again forever.
+- **Rejected:** refusing it in `parse`. Then one bad value would reject every message in the file.
+
+### Known gaps, not closed yet
+
+- **The same order in a new interchange** reaches the ERP twice. Only identical files count as
+  duplicates, as the plan says.
+- **The sender in UNB** isn't compared with the SFTP account that the file came from.
+
+## Step 16 – Metrics and Grafana dashboards
+
+### Messages are counted where their status changes
+
+- **What:** `hub_common.lifecycle` counts every change in one metric, `hub_messages_total`, with the
+  partner, the type and the status. It counts after the commit, never before.
+- **Why:** the services had a counter each, and each could forget a case. Now none can.
+- **Removed:** `hub_messages_processed_total`, `hub_dead_messages_total` and `hub_files_received_total`.
+
+### Partners can't create new metrics
+
+- **What:** the type is ORDERS, DESADV, INVOIC, `other` or `unknown`, and nothing else.
+- **Why:** it comes out of the partner's file. Every new value would become a time series of its own,
+  which Prometheus keeps in memory. A bad file could fill it.
+
+### Counters start at 0
+
+- **What:** each service creates its counters for all known partners when it starts.
+- **Why:** Prometheus can't see an increase if the first value it reads is already 5.
+- **Limit:** for a partner added while the services run, the first few messages may be missing.
+
+### The end-to-end time leaves out rescued messages
+
+- **What:** a message that was DEAD or FAILED on its way isn't timed.
+- **Why:** its time says how long people took. One resend after a weekend would hide how fast the hub is.
+- **Limit:** the clock starts when intake takes the file. The wait in the inbox, up to two seconds
+  if intake runs, isn't in it.
+
+### What only the database knows comes from the API
+
+- **What:** open messages and each partner's last message are read from the database at every scrape.
+- **Why:** a counter starts again after a restart, and these must not.
+- **If the database is down,** the API still answers, with `hub_database_up 0` and without those numbers.
+  Old numbers would look like the truth.
+
+### A dashboard is changed in its file
+
+- **What:** Grafana reads `ops/grafana/dashboards/*.json` and refuses to save changes from the browser.
+  A test compares what it shows with the files.
+- **How to change one:** edit it in the browser, copy its JSON from there, and paste it into the file.
+
+## Step 17 – Alerts
+
+### Two alerts more than the plan's list
+
+- **What:** MessagesFailed, for messages that wait for a corrected mapping or rules file, and
+  PoisonQueueNotEmpty, for queue entries that no service can handle. ServiceDown also covers PostgreSQL
+  and services that answer but have stopped working.
+- **Why:** the plan says that a mapping error raises an alert, but its list has none for it. And without
+  the second one, a message could be stuck with nobody knowing.
+
+### The banner asks Alertmanager, without a webhook
+
+- **What:** the plan sends alerts to the API as a webhook. Here the API asks Alertmanager for the active
+  ones whenever the dashboard wants to show them. That was already built in step 15.
+- **Why:** a webhook only says what changes. The API would have to remember all of it, and would miss what
+  happens while it is down or restarts. Asking always gives the truth.
+
+### An alert that only follows from another one is held back
+
+- **What:** if PostgreSQL is down, the email names PostgreSQL, and not intake, which can't run without it.
+  Alertmanager has five such rules.
+- **Limit:** a second, independent fault of the same kind stays hidden until the first one is solved.
+
+### Alerts look at the state, not at a single event
+
+- HighRejectRate needs at least five messages in ten minutes. A small partner's one bad file is no trend.
+- QueueBacklogGrowing also comes if a long queue stands still. Then nobody takes anything out.
+- SftpPollFailing only comes if no look works at all. One that fails now and then is normal.
+- A broken `partner.yaml` counts as a failed look, because nobody collects that partner's files.
+
+### Emails have our own text
+
+- **What:** what is wrong, since when, and a link to the runbook page. The usual template shows a table of
+  labels, and links to an address that only exists inside Docker.
+
+### Every alert was caused for real
+
+- **What:** `make alert-drill` causes each condition on the running stack and measures the time until the
+  email. For the full disk, intake gets a disk of 10 MB for a few minutes, so the real one isn't filled.
+  It is mounted in a folder of its own: with the archive's folder, Compose silently keeps the real archive.
+- **Found that way:** if an alert ends and comes back within a minute, there is no second email. Alertmanager
+  takes it for the same one. That is right for people, but the drill has to start in quiet.
+
+## Step 18 – Runbook
+
+### The pages were tried out where that was safe
+
+- **What:** most commands were run on the stack, and four procedures were followed: resend, reprocess, rotate
+  a key, and replay. Resend and reprocess went through the API, which the dashboard's buttons call as well. A
+  test checks that every alert has a complete page and that no link between pages is broken.
+- **Not tried yet:** the clicks in RabbitMQ's web page, `docker builder prune`, and following each alert page
+  from start to end. The plan does the last one in step 22.
+- **Changed after trying:** the SFTP log is full of our own logins, so the page now says how to search it. The
+  replay page now warns that a file must go back under its own partner.
+
+### Known gap: a dead message can't be closed
+
+- **What:** if the ERP will never take a message, it stays DEAD, and its alert goes on. The runbook says to
+  silence it. A "close" action would need a new status, so it isn't built without a decision.
+
+## Step 19 – Outbound order responses
+
+### Messages from us have a lifecycle of their own
+
+- **What:** CREATED → VALIDATED → SENT → ACKNOWLEDGED, as planned. Three more ways: FAILED if our template is
+  wrong, REJECTED if the partner refuses the file, and both can be reprocessed. An operator can also send a
+  file again. They are rows in the same tables as the partners' messages, marked with `direction`.
+- **Why the same tables:** history, search, dashboard and archive work for them without new code.
+- **Why their own counter:** `hub_outbound_messages_total` is separate from `hub_messages_total`. Otherwise a
+  partner's refusal of our file would raise their own share of errors.
+
+### A partner's CONTRL becomes MATCHED
+
+- **What:** the plan has no status for it. A CONTRL that fits one of our files is MATCHED, which is an end. One
+  that names a file we never sent to this partner is REJECTED with the new code UNKNOWN_REFERENCE.
+- **Why:** it is no business document, so it is neither mapped nor delivered. But it must not vanish: it is
+  the proof that the partner has our answer.
+- **All action codes count:** 3, 4 and 6 refuse something, at any level. Partners also use codes for yes that
+  our own answers never contain.
+- **CONTRL is left out of the share of rejected messages.** Partners confirm far more than they get wrong, so
+  the confirmations would hide their errors.
+
+### The ERP is asked, it doesn't call us
+
+- **What:** the outbound service asks the ERP every two seconds for new answers, and tells it afterwards which
+  ones are safely stored. Until then, the ERP offers them again.
+- **Why:** if the ERP called us, it would need our address, a password, and its own way to try again. This way
+  neither a crash nor an outage on either side can lose an answer. Its id tells us if we already have it.
+- **No queue:** the three steps look for their work in the database by status. A queue would bring nothing
+  here but a second place that has to agree with the first.
+
+### The template looks like the result
+
+- **What:** the plan asks for a mapping per partner. Selectors, which read values, don't fit writing. So
+  `ordrsp.yaml` shows the segments as they will be sent, with fields in braces.
+- **Why:** somebody who knows EDIFACT can read and change it at once. All mistakes, such as a wrong field name,
+  are found when the file is read, not only when an order needs that line.
+- **Partner B gets something else:** their own item numbers, no prices, and code 4 for a change where partner
+  A gets 30.
+
+### Checked before sending, in the form in which it is sent
+
+- **What:** the finished bytes are read back, and go through the same syntax and business rules as partners'
+  files. If anything is wrong, nothing is sent.
+
+### A file may reach the outbox twice, but never as two
+
+- **What:** if the service stops between the upload and saving SENT, the same file is uploaded again: same
+  name, same control reference. After a refusal, the corrected file gets a new reference.
+- **If their CONTRL is faster than our database:** the processor sees VALIDATED instead of SENT, and records
+  both steps.
+
+### What pydifact proves, and what it doesn't
+
+- **What:** the plan asks for a check with pydifact. It reads the file independently of our code, and the tests
+  compare every value. But its `validate()` is empty: it knows no rules for messages. Those are only checked by
+  our own validator, with the official D.96A tables.
+
+### Limits
+
+- A partner without `ordrsp.yaml` gets no order responses, and nothing is stored for them.
+- ORDCHG, with which a partner would react to our change, isn't supported.
+- The pretend ERP always changes the first line, to 80 percent. A real one decides line by line.
+
+## Step 20 – Synthetic message generator
+
+### An error counts as caught only if it is the only one found
+
+- **What:** each of the 27 faults breaks one rule. The hub must report exactly that code, and all other messages
+  in the file must be accepted.
+- **Why:** "something was wrong" is a weak test. A validator that rejects everything would pass it.
+- **How:** some faults need a second change to stay single. A wrong tax amount also changes the invoice total,
+  so that only the tax is wrong.
+- **Two limits:** a wrong GTIN in a despatch advice is really two errors, as that item was never ordered, so
+  the generator doesn't make it there. And "more despatched than ordered" can only be found after the order was
+  processed, so it is only made in the offline check, where the order of the files is certain.
+
+### The check runs the processor's code, not the whole stack
+
+- **What:** `make generator-check` calls the same functions as the processor, without a database. `make simulate`
+  uses the running stack, with fewer messages.
+- **Why:** 38,000 messages in half a minute, and any surprise can be repeated from its seed.
+
+### Check digits and totals are calculated separately
+
+- **What:** the generator has its own few lines for them and doesn't call the validator's.
+- **Why:** with shared code, a mistake in it would be in both, and nobody would notice.
+
+### The generator keeps a list, and the end result is compared with it
+
+- **What:** for each file, the list says what has to become of it. At the end, the database, the ERP, the order
+  responses and the CONTRL files are compared with the list, one by one.
+- **Why:** equal totals can hide one lost and one doubled message.
+
+### Test partners are made on demand, and aren't committed
+
+- **What:** `make sim-partners COUNT=10` writes their mapping folders, keys and accounts. They copy the mappings
+  of partner A or B, with 60 products each. `COUNT=0` removes them.
+- **No real numbers:** every GLN and GTIN starts with 952, which GS1 keeps for examples.
+
+## Step 21 – Load test
+
+### Both runs start with an empty hub, in a Docker project of their own
+
+- **What:** `COMPOSE_PROJECT_NAME=edi-hub-load` gives the test its own database, archive and queues. The normal
+  stack is stopped meanwhile.
+- **Why:** the database gets slower as it fills, so "before" and "after" are only comparable from the same start.
+
+### Latency is measured from the finished upload to the ERP's answer
+
+- **What:** the partner's clock starts when the file is complete on the SFTP server. It stops when the ERP has
+  confirmed the message. The difference between the clocks of Windows and the containers is measured and taken off.
+- **Why:** that is what a partner notices. Intake looks every two seconds, so about one second of it is waiting.
+
+### The traffic comes at a fixed pace, however slow the hub is
+
+- **What:** a file is due at a certain moment, and the sender never waits for the hub.
+- **Why:** a sender that waits for answers sends less when the hub is slow, and so hides the problem.
+
+### Missing indexes: found by the hour, not by the short trial
+
+- **What:** migration 0004 adds three indexes, and two queries are written so that an index fits.
+- **Why:** intake and the processor each read the whole table of files for every new file: 448,036 times in one
+  run. The query for "the last message of each partner" took 54 seconds for a partner who never sent anything.
+  Prometheus asks for it every few seconds, so 69 of its visits got no numbers, and alerts need those.
+- **How it stays fixed:** a test fills the tables, runs every regular query, and asks PostgreSQL for its plan. It
+  fails if one of them reads a whole table.
+- **Two traps:** a partial index "where direction = 'in'" isn't used, because the value arrives as a parameter.
+  And for `max(created_at)`, PostgreSQL may prefer to walk through everybody's messages by time. Asking for a
+  range and two sort keys leaves it only the right index.
+
+### SFTP connections are kept, one per partner and service
+
+- **What:** `Accounts` in `hub_common/sftp.py` logs in once and lets everyone share the connection.
+- **Why:** the processor logged in for every CONTRL, which took a fifth of its time. All services together
+  logged in so often that the SFTP server refused some, as it does from ten at once.
+- **When it logs in again:** after an error, and after five minutes, so that a key that was withdrawn doesn't
+  stay in use. At most four logins run at the same time.
+
+### Not done: a second processor
+
+- **What:** one processor handles about 25 files a second, using two thirds of one CPU.
+- **Why not:** a normal day needs less, and a rush waits safely in the queue. More would need a second
+  container. The rows are locked already, so two can't work on the same file. Prometheus would have to
+  watch both.
+
+### The computer's speed is limited for both runs
+
+- **What:** Windows keeps the processor at 3.5 GHz at most, and the speed and temperature are recorded.
+- **Why:** at full speed, this PC reached 95 °C and more. Then the processor slows itself down at times that
+  nobody chooses, and two runs can't be compared.
+- **Rejected:** switching the turbo off completely. At 2.0 GHz, the hub no longer kept up with the
+  steady rate, so the test would have measured the limit and not the hub.
+- **Also learned:** the first comparison was worthless, because another program was using the computer. The
+  test now writes down how busy the whole computer is.
+
+### Short rushes in the order old, new, new, old
+
+- **What:** besides the two long runs, four rushes of two minutes on a database that already holds 141,000 messages.
+- **Why:** one run of each kind can't show how much the numbers vary by themselves. With this order, a computer
+  that slowly gets warmer or busier doesn't favour one version.
+
+## Step 22 – Failure tests
+
+### Faults are caused under traffic, and every message is looked up afterwards
+
+- **What:** each experiment starts with 30 seconds of calm traffic, breaks one thing, repairs it with the steps of
+  the runbook, and ends with the same count as the load test: list, database and ERP, message by message.
+- **Why:** a restart without traffic proves little. What breaks is the work that was half done at that moment.
+
+### A service is only healthy if it listens
+
+- **What:** the queues are looked up so that the library restores their listeners after a lost connection. And
+  `report_alive` asks RabbitMQ whether somebody listens to each of the service's queues.
+- **Why:** after a restart of RabbitMQ, the processor and the delivery service were connected, *healthy*, and deaf.
+  The cause was `ensure=False` in one line. The old health check asked whether the connection was open, which it was.
+- **Rejected:** only correcting the line. Then the next reason for a deaf service would again be invisible.
+
+### The process is killed from outside
+
+- **What:** experiment 2 sends SIGKILL from the host to the process in the container.
+- **Why:** Docker takes `docker kill` for an operator's wish and doesn't start the container again. A process that
+  runs out of memory is killed in the first way, and that is the case that we want to see.
+
+### Recovery means calm, not the first good moment
+
+- **What:** a fault counts as over when nothing older than 15 seconds has waited for 20 seconds in a row. The time
+  is taken at the beginning of that calm.
+- **Why:** right after a restart, nothing old is waiting yet. The first version of the test therefore reported a
+  recovery after 0 seconds for nearly everything.
+
+### A failed try cleans up after itself
+
+- **What:** the archive removes its half-written file if storing fails.
+- **Why:** intake tries every waiting file every two seconds. Six minutes of a full disk left 36,285 empty files, and
+  the experiment still passed, because it only counted messages. It now looks at the archive as well.
+
+## Step 23 – Full CI with integration tests
+
+### One job starts the whole stack
+
+- **What:** the job "Integration and end-to-end tests" builds the images, then runs `make up`, `make smoke`,
+  `make integration` and `make e2e`. These are the same commands as on a developer's computer.
+- **Why:** what CI tests is what people run. The separate job with only a PostgreSQL is gone, because
+  `make integration` runs the same database tests against the stack's own PostgreSQL.
+- **Rejected:** one job per kind of test. Each would have to build the images and start the stack again.
+
+### Branch protection asks for one check
+
+- **What:** the last job, "CI passed", needs all others and fails unless every one of them succeeded.
+- **Why:** the list of required checks lives in the GitHub settings, outside the repo. With one name there, a new
+  job is required as soon as it is in the workflow. A unit test makes sure that no job is forgotten.
+- **Careful:** the job runs with `if: always()`. Without it, a failure would skip the job, and GitHub counts a
+  skipped check as passed.
+
+### Pull requests and `main`, not every branch
+
+- **What:** CI runs for each push to a pull request and for what lands on `main`. The plan said "on every push".
+- **Why:** a push to a branch with an open pull request would start everything twice. Other branches can be
+  tested by hand (`workflow_dispatch`).
+
+### The cache for images
+
+- **What:** the images are built by Docker's own action, with their layers kept in GitHub's cache. `make up` uses the
+  same builder and finds them ready.
+- **Why:** without a cache, each run would install every Python and npm package again.
+
+### Dependabot waits a week
+
+- **What:** weekly pull requests for Python, npm, Docker, Compose and Actions. Small updates come together, major ones
+  one by one, and nothing that is younger than seven days.
+- **Why:** a broken or hijacked release is mostly noticed within days. Security updates don't wait.
+- **Not covered:** the versions of uv and gitleaks, which are written in the workflow. A unit test keeps uv and Node
+  the same in CI and in the image.

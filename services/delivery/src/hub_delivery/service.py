@@ -16,24 +16,25 @@ Everything that ends up in edi.dead is marked DEAD here, in one place, whatever 
 import logging
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 import httpx
 from aio_pika.abc import AbstractIncomingMessage
 from prometheus_client import Counter, Histogram
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from hub_common import queues
+from hub_common import metrics, queues
 from hub_common.db import Sessions
 from hub_common.lifecycle import Status, change_status
-from hub_common.models import DeliveryAttempt, Message
+from hub_common.models import DeliveryAttempt, Interchange, Message, MessageEvent
 
 SERVICE = "delivery"
 ATTEMPTS = Counter(
     "hub_delivery_attempts_total", "Tries to hand a message to the ERP", ["partner", "result"]
 )
 DURATION = Histogram("hub_delivery_seconds", "How long the ERP took to answer")
-DEAD = Counter("hub_dead_messages_total", "Messages that delivery gave up on", ["partner"])
 
 WORTH_REPEATING = {408, 425, 429}
 MAX_ERROR = 500  # characters
@@ -114,6 +115,7 @@ class Delivery:
         )
 
     async def _save(self, message: Message, answer: Answer) -> None:
+        journey: dict[str, datetime] = {}
         async with self._sessions.begin() as session:
             session.add(
                 DeliveryAttempt(
@@ -128,7 +130,11 @@ class Delivery:
             row = await session.get_one(Message, message.id, with_for_update=True)
             if row.status == Status.MAPPED:  # another copy may have been faster
                 change_status(session, row, Status.DELIVERED, SERVICE)
-                log.info("%s: %s %s delivered", row.id, row.message_type, row.document_number)
+                await session.flush()
+                journey = await _journey(session, row)
+        if journey:
+            metrics.observe_journey(journey)
+            log.info("%s: %s %s delivered", row.id, row.message_type, row.document_number)
 
     async def record_dead(self, queued: AbstractIncomingMessage) -> None:
         """Handle one message from edi.dead: mark it DEAD, so an operator sees it."""
@@ -149,6 +155,16 @@ class Delivery:
                     "error": last.error if last else None,
                 }
                 change_status(session, message, Status.DEAD, SERVICE, detail)
-                DEAD.labels(message.partner_id).inc()
                 log.error("%s: given up: %s", message.id, detail)
         await queued.ack()
+
+
+async def _journey(session: AsyncSession, message: Message) -> dict[str, datetime]:
+    """When the message reached each status. It was received when its file was."""
+    events = await session.execute(
+        select(MessageEvent.to_status, MessageEvent.at)
+        .where(MessageEvent.message_id == message.id)
+        .order_by(MessageEvent.id)
+    )
+    file = await session.get_one(Interchange, message.interchange_id)
+    return {row[0]: row[1] for row in events} | {Status.RECEIVED: file.received_at}

@@ -1,7 +1,7 @@
 """What the API reads from the database."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -26,6 +26,8 @@ class FromRow(BaseModel):
 class MessageSummary(FromRow):
     id: UUID
     partner_id: str
+    direction: Literal["in", "out"]
+    """in: from the partner. out: from us."""
     message_type: str
     document_number: str
     order_number: str
@@ -71,6 +73,13 @@ class Answer(BaseModel):
     sent_at: datetime | None
 
 
+class Related(FromRow):
+    id: UUID
+    message_type: str
+    document_number: str
+    status: Status
+
+
 class MessageDetail(MessageSummary):
     reference: str
     position: int
@@ -82,6 +91,8 @@ class MessageDetail(MessageSummary):
     acknowledgement: Answer | None
     duplicate_of: UUID | None
     """For a duplicate, the message in the original file."""
+    related: list[Related]
+    """What it answers and what answers it: an order, our response, the partner's CONTRL."""
 
 
 class PartnerHealth(BaseModel):
@@ -95,6 +106,8 @@ class PartnerHealth(BaseModel):
     open_failed: int
     """Waiting for a corrected mapping, from any time."""
     open_dead: int
+    unconfirmed: int
+    """Messages from us that they haven't confirmed yet, or have refused."""
 
 
 def _contains(text: str) -> str:
@@ -110,10 +123,13 @@ def conditions(
     since: datetime | None,
     until: datetime | None,
     number: str | None,
+    direction: str | None = None,
 ) -> list[ColumnElement[bool]]:
     found: list[ColumnElement[bool]] = []
     if partner:
         found.append(Message.partner_id == partner)
+    if direction:
+        found.append(Message.direction == direction)
     if message_type:
         found.append(Message.message_type == message_type.upper())
     if statuses:
@@ -169,6 +185,11 @@ async def detail(session: AsyncSession, message_id: UUID) -> MessageDetail | Non
                 Message.position == message.position,
             )
         )
+    related = await session.scalars(
+        select(Message)
+        .where(or_(Message.id == message.answers, Message.answers == message_id))
+        .order_by(Message.created_at)
+    )
     return MessageDetail(
         **MessageSummary.model_validate(message).model_dump(),
         reference=message.reference,
@@ -188,19 +209,23 @@ async def detail(session: AsyncSession, message_id: UUID) -> MessageDetail | Non
         if answer
         else None,
         duplicate_of=original,
+        related=[Related.model_validate(row) for row in related],
     )
 
 
 async def partner_health(session: AsyncSession, since: datetime) -> list[PartnerHealth]:
-    recent = Message.created_at >= since
+    incoming = Message.direction == "in"
+    recent = and_(incoming, Message.created_at >= since)
+    unconfirmed = and_(~incoming, Message.status.in_((Status.SENT, Status.REJECTED)))
     rows = await session.execute(
         select(
             Partner,
-            func.max(Message.created_at),
+            func.max(Message.created_at).filter(incoming),
             func.count(Message.id).filter(recent),
             func.count(Message.id).filter(and_(recent, Message.status == Status.REJECTED)),
             func.count(Message.id).filter(Message.status == Status.FAILED),
             func.count(Message.id).filter(Message.status == Status.DEAD),
+            func.count(Message.id).filter(unconfirmed),
         )
         .outerjoin(Message, Message.partner_id == Partner.id)
         .group_by(Partner.id)
@@ -216,17 +241,66 @@ async def partner_health(session: AsyncSession, since: datetime) -> list[Partner
             rejected=rejected,
             open_failed=failed,
             open_dead=dead,
+            unconfirmed=waiting,
         )
-        for partner, last, messages, rejected, failed, dead in rows
+        for partner, last, messages, rejected, failed, dead, waiting in rows
     ]
 
 
-async def open_messages(session: AsyncSession) -> dict[str, int]:
-    """How many messages are in each status that isn't an end. For the metrics."""
-    waiting = (Status.RECEIVED, Status.VALIDATED, Status.FAILED, Status.MAPPED, Status.DEAD)
-    rows = await session.execute(
-        select(Message.status, func.count())
-        .where(Message.status.in_(waiting))
-        .group_by(Message.status)
+async def open_messages(session: AsyncSession) -> dict[tuple[str, str], int]:
+    """How many messages of each partner are in each status that isn't an end. For the metrics."""
+    waiting = (
+        *(Status.RECEIVED, Status.VALIDATED, Status.FAILED, Status.MAPPED, Status.DEAD),
+        *(Status.CREATED, Status.SENT),
     )
-    return dict.fromkeys(waiting, 0) | {row[0]: row[1] for row in rows}
+    partners = await session.scalars(select(Partner.id))
+    rows = await session.execute(
+        select(Message.partner_id, Message.status, func.count())
+        .where(Message.status.in_(waiting))
+        .group_by(Message.partner_id, Message.status)
+    )
+    found = {(partner, str(status)): 0 for partner in partners for status in waiting}
+    return found | {(partner, status): count for partner, status, count in rows}
+
+
+async def last_messages(session: AsyncSession) -> dict[str, datetime]:
+    """When each partner last sent something. If never: when we got to know them.
+
+    Written with "between" and two sort keys, so that only the index on partner, direction and
+    time fits. For `max(created_at)`, PostgreSQL may walk through the messages of all partners,
+    newest first, until it meets one of this partner. If they are quiet, that is the whole table:
+    54 seconds in the load test.
+    """
+    last = (
+        select(Message.created_at)
+        .where(Message.partner_id == Partner.id, Message.direction.between("in", "in"))
+        .order_by(Message.direction.desc(), Message.created_at.desc())
+        .limit(1)
+        .correlate(Partner)
+        .scalar_subquery()
+    )
+    rows = await session.execute(select(Partner.id, func.coalesce(last, Partner.created_at)))
+    return {row[0]: row[1] for row in rows}
+
+
+async def oldest_unconfirmed(session: AsyncSession) -> dict[str, datetime]:
+    """Since when each partner's oldest message from us has made no progress, wherever it is on
+    its way to being confirmed. Partners without such a message are left out."""
+    under_way = (Status.CREATED, Status.VALIDATED, Status.SENT)
+    rows = await session.execute(
+        select(Message.partner_id, func.min(Message.updated_at))
+        .where(Message.direction == "out", Message.status.in_(under_way))
+        .group_by(Message.partner_id)
+    )
+    return {row[0]: row[1] for row in rows}
+
+
+async def refused_by_partners(session: AsyncSession) -> dict[str, int]:
+    """How many messages of ours each partner has refused, and nobody has corrected yet."""
+    refused = and_(Message.direction == "out", Message.status == Status.REJECTED)
+    rows = await session.execute(
+        select(Partner.id, func.count(Message.id))
+        .outerjoin(Message, and_(Message.partner_id == Partner.id, refused))
+        .group_by(Partner.id)
+    )
+    return {row[0]: row[1] for row in rows}

@@ -4,11 +4,11 @@ import asyncio
 import logging
 import signal
 import time
-from collections.abc import Callable, Coroutine, Mapping
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from contextlib import suppress
 from typing import Any
 
-from aio_pika.abc import AbstractConnection, AbstractIncomingMessage
+from aio_pika.abc import AbstractConnection, AbstractIncomingMessage, AbstractQueue
 from aio_pika.exceptions import AMQPError, ChannelInvalidStateError
 from prometheus_client import Gauge, start_http_server
 
@@ -52,6 +52,19 @@ async def _until_stopped(work: Callable[[], Coroutine[Any, Any, None]]) -> None:
         log.info("stopped")
 
 
+async def is_listening(listened_to: Sequence[AbstractQueue]) -> bool:
+    """Whether RabbitMQ says that each queue has a consumer. Being connected isn't enough."""
+    # In tasks of their own: a connection that breaks may cancel whoever waits for its answer.
+    asked = [asyncio.create_task(queue.declare()) for queue in listened_to]
+    _, late = await asyncio.wait(asked, timeout=5)
+    for task in late:
+        task.cancel()
+    return not late and all(
+        not (task.cancelled() or task.exception()) and task.result().consumer_count
+        for task in asked
+    )
+
+
 async def consume(
     connection: AbstractConnection,
     handlers: Mapping[str, Handler],
@@ -84,10 +97,12 @@ async def consume(
     channel = await connection.channel()
     # RabbitMQ sends no more than this many unfinished messages, so others get their share.
     await channel.set_qos(prefetch_count=workers)
-    for name, handle in handlers.items():
-        queue = await channel.get_queue(name, ensure=False)
-        await queue.consume(guarded(handle))
+    # get_queue(ensure=False) would work too, until the first lost connection: the library then
+    # doesn't know the queue, and connects again without listening to it.
+    listened_to = [await channel.get_queue(name) for name in handlers]
+    for queue in listened_to:
+        await queue.consume(guarded(handlers[queue.name]))
     while True:
-        if connection.connected.is_set():
+        if await is_listening(listened_to):
             report_alive()
         await asyncio.sleep(5)

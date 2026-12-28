@@ -1,0 +1,286 @@
+# Unit tests for the alert rules: `make alert-tests`. Each alert must come when it should, and only
+# then. '0+6x20' means: starts at 0 and goes up by 6, twenty times. '_' means: no value.
+rule_files: [../alerts.yml]
+evaluation_interval: 10s
+
+tests:
+  - name: ServiceDown comes after a minute, and names the service
+    interval: 10s
+    input_series:
+      - {series: 'up{service="delivery", instance="delivery:8000"}', values: '1x5 0x20'}
+      - {series: 'up{service="intake", instance="intake:8000"}', values: '1x25'}
+      # A container that is replaced by a new version is away for half a minute.
+      - {series: 'up{service="api", instance="api:8000"}', values: '1x5 0x2 1x20'}
+    alert_rule_test:
+      - {eval_time: 110s, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 130s
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {service: delivery, severity: critical}
+            exp_annotations:
+              summary: delivery is down or has stopped working
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ServiceDown.md
+
+  - name: ServiceDown sees a database that the API can't reach
+    interval: 10s
+    input_series:
+      - {series: 'up{service="api", instance="api:8000", job="hub"}', values: '1x30'}
+      - {series: 'hub_database_up{service="api", instance="api:8000", job="hub"}', values: '1x5 0x25'}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {service: postgres, severity: critical}
+            exp_annotations:
+              summary: postgres is down or has stopped working
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ServiceDown.md
+
+  - name: ServiceDown sees services that answer but have stopped working
+    interval: 10s
+    input_series:
+      - {series: 'up{service="processor", instance="processor:8000", job="hub"}', values: '1x60'}
+      - {series: 'hub_worker_alive_timestamp_seconds{service="processor", instance="processor:8000", job="hub"}', values: '0+10x10 100x50'}
+      - {series: 'up{service="intake", instance="intake:8000", job="hub"}', values: '1x60'}
+      - {series: 'hub_sftp_polls_total{service="intake", partner="a", result="ok"}', values: '0+5x10 50x50'}
+      # Failed looks into the inbox are work too. SftpPollFailing reports those.
+      - {series: 'up{service="delivery", instance="delivery:8000", job="hub"}', values: '1x60'}
+      - {series: 'hub_worker_alive_timestamp_seconds{service="delivery", instance="delivery:8000", job="hub"}', values: '0+10x60'}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 6m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {service: processor, severity: critical}
+            exp_annotations:
+              summary: processor is down or has stopped working
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ServiceDown.md
+          - exp_labels: {service: intake, severity: critical}
+            exp_annotations:
+              summary: intake is down or has stopped working
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ServiceDown.md
+
+  - name: ServiceDown doesn't blame intake for an SFTP server that is away
+    interval: 10s
+    input_series:
+      - {series: 'up{service="intake", instance="intake:8000", job="hub"}', values: '1x60'}
+      - {series: 'hub_worker_alive_timestamp_seconds{service="intake", instance="intake:8000", job="hub"}', values: '0x60'}
+      - {series: 'hub_sftp_polls_total{service="intake", partner="a", result="ok"}', values: '7x60'}
+      - {series: 'hub_sftp_polls_total{service="intake", partner="a", result="failed"}', values: '0+1x60'}
+    alert_rule_test:
+      - {eval_time: 8m, alertname: ServiceDown, exp_alerts: []}
+
+  - name: PartnerSilent follows the limit of each partner
+    interval: 1m
+    input_series:
+      - {series: 'hub_partner_last_message_timestamp_seconds{partner="a", service="api"}', values: '0x200'}
+      - {series: 'hub_partner_silence_limit_seconds{partner="a", service="intake"}', values: '3600x200'}
+      - {series: 'hub_partner_last_message_timestamp_seconds{partner="b", service="api"}', values: '0x200'}
+      - {series: 'hub_partner_silence_limit_seconds{partner="b", service="intake"}', values: '86400x200'}
+      # No limit is set for this one.
+      - {series: 'hub_partner_last_message_timestamp_seconds{partner="c", service="api"}', values: '0x200'}
+    alert_rule_test:
+      - {eval_time: 59m, alertname: PartnerSilent, exp_alerts: []}
+      - eval_time: 2h
+        alertname: PartnerSilent
+        exp_alerts:
+          - exp_labels: {partner: a, severity: warning}
+            exp_annotations:
+              summary: a has sent nothing for 2h 0m 0s
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/PartnerSilent.md
+
+  - name: HighRejectRate needs a high share, for 15 minutes, of enough messages
+    interval: 1m
+    input_series:
+      - {series: 'hub_messages_total{partner="a", type="ORDERS", status="REJECTED"}', values: '0x10 0+5x50'}
+      - {series: 'hub_messages_total{partner="a", type="ORDERS", status="VALIDATED"}', values: '0+5x60'}
+      # Many confirmations must not hide that every second order is wrong.
+      - {series: 'hub_messages_total{partner="a", type="CONTRL", status="VALIDATED"}', values: '0+50x60'}
+      - {series: 'hub_messages_total{partner="fine", type="ORDERS", status="REJECTED"}', values: '0+1x60'}
+      - {series: 'hub_messages_total{partner="fine", type="ORDERS", status="VALIDATED"}', values: '0+9x60'}
+      # One bad file every five minutes: nothing but errors, but too few to say anything.
+      - {series: 'hub_messages_total{partner="small", type="ORDERS", status="REJECTED"}', values: '0x4 1x4 2x4 3x4 4x4 5x4 6x4 7x4 8x4 9x4 10x4'}
+      - {series: 'hub_messages_total{partner="small", type="ORDERS", status="VALIDATED"}', values: '0x60'}
+      # A bad quarter of an hour that is over again.
+      - {series: 'hub_messages_total{partner="short", type="ORDERS", status="REJECTED"}', values: '0x20 20x40'}
+      - {series: 'hub_messages_total{partner="short", type="ORDERS", status="VALIDATED"}', values: '0+1x60'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: HighRejectRate, exp_alerts: []}
+      - eval_time: 50m
+        alertname: HighRejectRate
+        exp_alerts:
+          - exp_labels: {partner: a, severity: warning}
+            exp_annotations:
+              summary: 50% of the messages from a are rejected
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/HighRejectRate.md
+
+  - name: DeadLetterNotEmpty and MessagesFailed come at once, for each partner
+    interval: 10s
+    input_series:
+      - {series: 'hub_open_messages{partner="a", status="DEAD"}', values: '0x5 3x10 0x10'}
+      - {series: 'hub_open_messages{partner="b", status="DEAD"}', values: '0x30'}
+      - {series: 'hub_open_messages{partner="a", status="FAILED"}', values: '0x30'}
+      - {series: 'hub_open_messages{partner="b", status="FAILED"}', values: '0x5 1x25'}
+      - {series: 'hub_open_messages{partner="b", status="MAPPED"}', values: '50x30'}
+    alert_rule_test:
+      - {eval_time: 50s, alertname: DeadLetterNotEmpty, exp_alerts: []}
+      - eval_time: 70s
+        alertname: DeadLetterNotEmpty
+        exp_alerts:
+          - exp_labels: {partner: a, severity: critical}
+            exp_annotations:
+              summary: 3 message(s) from a didn't reach the ERP
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/DeadLetterNotEmpty.md
+      - {eval_time: 200s, alertname: DeadLetterNotEmpty, exp_alerts: []}
+      - {eval_time: 50s, alertname: MessagesFailed, exp_alerts: []}
+      - eval_time: 70s
+        alertname: MessagesFailed
+        exp_alerts:
+          - exp_labels: {partner: b, severity: critical}
+            exp_annotations:
+              summary: 1 message(s) from b wait for a corrected mapping or rules file
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/MessagesFailed.md
+
+  - name: OutboundNotAcknowledged follows the limit of each partner
+    interval: 1m
+    input_series:
+      - {series: 'hub_outbound_waiting_since_timestamp_seconds{partner="a", service="api"}', values: '0x100 _x20'}
+      - {series: 'hub_partner_confirm_limit_seconds{partner="a", service="outbound"}', values: '3600x200'}
+      - {series: 'hub_outbound_refused{partner="a", service="api"}', values: '0x200'}
+      # Has more time.
+      - {series: 'hub_outbound_waiting_since_timestamp_seconds{partner="b", service="api"}', values: '0x200'}
+      - {series: 'hub_partner_confirm_limit_seconds{partner="b", service="outbound"}', values: '86400x200'}
+      # Never confirms anything, and that is agreed.
+      - {series: 'hub_outbound_waiting_since_timestamp_seconds{partner="c", service="api"}', values: '0x200'}
+      - {series: 'hub_outbound_refused{partner="c", service="api"}', values: '0x200'}
+    alert_rule_test:
+      - {eval_time: 59m, alertname: OutboundNotAcknowledged, exp_alerts: []}
+      - eval_time: 65m
+        alertname: OutboundNotAcknowledged
+        exp_alerts:
+          - exp_labels: {partner: a, severity: warning}
+            exp_annotations:
+              summary: a has refused a message from us, or hasn't confirmed it in time
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/OutboundNotAcknowledged.md
+      - {eval_time: 110m, alertname: OutboundNotAcknowledged, exp_alerts: []}
+
+  - name: OutboundNotAcknowledged comes at once for a refusal, until it is corrected
+    interval: 10s
+    input_series:
+      - {series: 'hub_outbound_refused{partner="a", service="api"}', values: '0x5 2x20 0x20'}
+      - {series: 'hub_partner_confirm_limit_seconds{partner="a", service="outbound"}', values: '3600x50'}
+    alert_rule_test:
+      - {eval_time: 50s, alertname: OutboundNotAcknowledged, exp_alerts: []}
+      - eval_time: 3m
+        alertname: OutboundNotAcknowledged
+        exp_alerts:
+          - exp_labels: {partner: a, severity: warning}
+            exp_annotations:
+              summary: a has refused a message from us, or hasn't confirmed it in time
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/OutboundNotAcknowledged.md
+      - {eval_time: 6m, alertname: OutboundNotAcknowledged, exp_alerts: []}
+
+  - name: PoisonQueueNotEmpty looks at one queue only
+    interval: 10s
+    input_series:
+      - {series: 'rabbitmq_detailed_queue_messages{queue="edi.poison"}', values: '0x5 1x20'}
+      - {series: 'rabbitmq_detailed_queue_messages{queue="edi.mapped"}', values: '9x25'}
+    alert_rule_test:
+      - {eval_time: 50s, alertname: PoisonQueueNotEmpty, exp_alerts: []}
+      - eval_time: 70s
+        alertname: PoisonQueueNotEmpty
+        exp_alerts:
+          - exp_labels: {queue: edi.poison, severity: critical}
+            exp_annotations:
+              summary: 1 queue entry(s) that no service can handle
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/PoisonQueueNotEmpty.md
+
+  - name: DeliveryLatencyHigh when too many take longer than the target, for 10 minutes
+    interval: 1m
+    input_series: # for the first 10 minutes all take under 10 s, then one in five takes 10 to 15 s
+      - {series: 'hub_end_to_end_seconds_bucket{le="10"}', values: '0+10x10 100+8x40'}
+      - {series: 'hub_end_to_end_seconds_bucket{le="15"}', values: '0+10x50'}
+      - {series: 'hub_end_to_end_seconds_bucket{le="+Inf"}', values: '0+10x50'}
+    alert_rule_test:
+      - {eval_time: 18m, alertname: DeliveryLatencyHigh, exp_alerts: []}
+      - eval_time: 30m
+        alertname: DeliveryLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'Slow: 95% of the messages take up to 13.75s, the target is 10s'
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/DeliveryLatencyHigh.md
+
+  - name: QueueBacklogGrowing when a long queue doesn't get shorter
+    interval: 1m
+    input_series:
+      - {series: 'rabbitmq_detailed_queue_messages{queue="edi.received"}', values: '0+50x30'}
+      - {series: 'rabbitmq_detailed_queue_messages{queue="edi.mapped"}', values: '2000-50x30'}
+      - {series: 'rabbitmq_detailed_queue_messages{queue="edi.dead"}', values: '500x30'}
+    alert_rule_test:
+      - {eval_time: 6m, alertname: QueueBacklogGrowing, exp_alerts: []}
+      - eval_time: 10m
+        alertname: QueueBacklogGrowing
+        exp_alerts:
+          - exp_labels: {queue: edi.received, severity: warning}
+            exp_annotations:
+              summary: 500 messages wait in edi.received, and they don't get fewer
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/QueueBacklogGrowing.md
+
+  - name: QueueBacklogGrowing when a long queue stands still
+    interval: 1m
+    input_series:
+      - {series: 'rabbitmq_detailed_queue_messages{queue="edi.mapped"}', values: '300x30'}
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: QueueBacklogGrowing
+        exp_alerts:
+          - exp_labels: {queue: edi.mapped, severity: warning}
+            exp_annotations:
+              summary: 300 messages wait in edi.mapped, and they don't get fewer
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/QueueBacklogGrowing.md
+
+  - name: SftpPollFailing when no look into the inbox works any more
+    interval: 10s
+    input_series:
+      - {series: 'hub_sftp_polls_total{partner="a", result="ok"}', values: '0+5x60 300x60'}
+      - {series: 'hub_sftp_polls_total{partner="a", result="failed"}', values: '0x60 0+1x60'}
+      # Now and then a look fails, but the next one works.
+      - {series: 'hub_sftp_polls_total{partner="b", result="ok"}', values: '0+4x120'}
+      - {series: 'hub_sftp_polls_total{partner="b", result="failed"}', values: '0+1x120'}
+      # A broken partner.yaml: it never worked.
+      - {series: 'hub_sftp_polls_total{partner="new", result="failed"}', values: '_x90 1+5x30'}
+    alert_rule_test:
+      - {eval_time: 10m, alertname: SftpPollFailing, exp_alerts: []}
+      - eval_time: 15m
+        alertname: SftpPollFailing
+        exp_alerts:
+          - exp_labels: {partner: a, severity: critical}
+            exp_annotations:
+              summary: Files from a aren't being collected
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/SftpPollFailing.md
+      - eval_time: 20m
+        alertname: SftpPollFailing
+        exp_alerts:
+          - exp_labels: {partner: a, severity: critical}
+            exp_annotations:
+              summary: Files from a aren't being collected
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/SftpPollFailing.md
+          - exp_labels: {partner: new, severity: critical}
+            exp_annotations:
+              summary: Files from new aren't being collected
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/SftpPollFailing.md
+
+  - name: ArchiveDiskAlmostFull below a tenth
+    interval: 1m
+    input_series:
+      - {series: 'hub_archive_disk_size_bytes{service="intake"}', values: '1000x30'}
+      - {series: 'hub_archive_disk_free_bytes{service="intake"}', values: '110x9 90x20'}
+    alert_rule_test:
+      - {eval_time: 9m, alertname: ArchiveDiskAlmostFull, exp_alerts: []}
+      - eval_time: 20m
+        alertname: ArchiveDiskAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Only 9% of the archive disk is free
+              runbook_url: https://github.com/ademladhari/edi-integration-hub/blob/main/docs/runbook/ArchiveDiskAlmostFull.md

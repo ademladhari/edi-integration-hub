@@ -89,6 +89,17 @@ def test_order_structure_matches_the_official_table(directory: Directory) -> Non
     ]
 
 
+def test_order_response_structure_stops_before_the_notes(directory: Directory) -> None:
+    """After this table, the official file has notes, and one of them starts like a row."""
+    structure = directory.messages["ORDRSP"].structure
+    assert [item.tag for item in structure][-4:] == ["MOA", "CNT", "ALC", "UNT"]
+    lines = next(item for item in structure if isinstance(item, GroupItem) and item.number == 26)
+    assert (lines.tag, lines.mandatory, lines.max) == ("LIN", False, 200_000)
+    assert [item.tag for item in lines.items[:7]] == [
+        *("LIN", "PIA", "IMD", "MEA", "QTY", "PCD", "ALI"),
+    ]
+
+
 def test_code_lists_keep_leading_zeros_names_and_deletions(directory: Directory) -> None:
     assert directory.codes["1001"]["220"] == "Order"
     assert directory.codes["2379"]["102"] == "CCYYMMDD"
@@ -118,7 +129,7 @@ def test_envelope_rules_match_the_official_service_segments(directory: Directory
 
 def test_every_spec_file_names_its_source() -> None:
     files = sorted((ROOT / "specs" / "d96a").rglob("*.yaml"))
-    assert len(files) == 8
+    assert len(files) == 9
     for path in files:
         assert path.read_text("utf-8").splitlines()[1].startswith("# Source: UN/EDIFACT directory")
 

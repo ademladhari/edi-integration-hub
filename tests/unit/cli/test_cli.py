@@ -165,6 +165,28 @@ def directory() -> Directory:
     return load_directory(ROOT / "specs")
 
 
+def test_validate_checks_the_meaning_of_the_messages_beside_a_broken_one(
+    edi: Runner, tmp_path: Path
+) -> None:
+    file = tmp_path / "two.edi"
+    file.write_bytes(broken_and_wrong())
+    result = edi("validate", file)
+    assert result.code == 1
+    assert "INVALID_TYPE" in result.out
+    assert "WRONG_LINE_TOTAL" in result.out
+
+
+def broken_and_wrong() -> bytes:
+    """Two orders: one has letters in a number, the other a wrong total."""
+    data = ORDER.read_bytes()
+    start, end = data.index(b"UNH+"), data.index(b"UNZ+")
+    order = data[start:end]
+    broken = order.replace(b"QTY+21:500", b"QTY+21:5OO")
+    wrong = order.replace(b"MOA+79:703.00", b"MOA+79:999.00")
+    wrong = wrong.replace(b"UNH+1+", b"UNH+2+").replace(b"UNT+22+1'", b"UNT+22+2'")
+    return data[:start] + broken + wrong + data[end:].replace(b"UNZ+1+", b"UNZ+2+")
+
+
 def test_ack_writes_a_valid_answer(edi: Runner, tmp_path: Path, directory: Directory) -> None:
     output = tmp_path / "answer.edi"
     result = edi("ack", ORDER, "-o", output)

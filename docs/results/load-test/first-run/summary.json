@@ -1,0 +1,319 @@
+{
+  "run": "tqnsgo",
+  "started": "2026-12-26 16:31",
+  "computer": {
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "threads_for_docker": 24,
+    "memory_for_docker_gb": 16.6,
+    "system": "Windows-11-10.0.26300-SP0"
+  },
+  "phases": [
+    {
+      "phase": "warm-up",
+      "minutes": 5.0,
+      "sent_per_second": 26.9,
+      "delivered_per_second": 26.6,
+      "p50": 2.75,
+      "p95": 5.17,
+      "p99": 6.92,
+      "max": 11.63
+    },
+    {
+      "phase": "steady",
+      "minutes": 60.0,
+      "sent_per_second": 26.9,
+      "delivered_per_second": 26.9,
+      "p50": 2.96,
+      "p95": 5.43,
+      "p99": 7.28,
+      "max": 16.09
+    },
+    {
+      "phase": "burst",
+      "minutes": 10.0,
+      "sent_per_second": 81.0,
+      "delivered_per_second": 36.8,
+      "p50": 360.33,
+      "p95": 719.27,
+      "p99": 745.45,
+      "max": 755.41
+    }
+  ],
+  "seconds_after_the_last_upload": 941.6,
+  "longest_queues": {
+    "files_waiting_in_inboxes": 539,
+    "edi.received": 13716,
+    "edi.mapped": 24,
+    "edi.dead": 0,
+    "edi.poison": 0
+  },
+  "sender_late_at_most_seconds": 0.1,
+  "containers": {
+    "warm-up": [
+      {
+        "service": "rabbitmq",
+        "cpu_average": 66.8,
+        "cpu_highest": 539.7,
+        "memory_highest_mb": 215.2
+      },
+      {
+        "service": "processor",
+        "cpu_average": 49.6,
+        "cpu_highest": 95.6,
+        "memory_highest_mb": 106.3
+      },
+      {
+        "service": "sftp",
+        "cpu_average": 33.0,
+        "cpu_highest": 52.9,
+        "memory_highest_mb": 94.9
+      },
+      {
+        "service": "delivery",
+        "cpu_average": 22.4,
+        "cpu_highest": 54.4,
+        "memory_highest_mb": 82.6
+      },
+      {
+        "service": "intake",
+        "cpu_average": 21.8,
+        "cpu_highest": 60.8,
+        "memory_highest_mb": 133.0
+      },
+      {
+        "service": "postgres",
+        "cpu_average": 21.5,
+        "cpu_highest": 43.0,
+        "memory_highest_mb": 169.9
+      },
+      {
+        "service": "outbound",
+        "cpu_average": 18.4,
+        "cpu_highest": 43.7,
+        "memory_highest_mb": 111.8
+      },
+      {
+        "service": "erp-mock",
+        "cpu_average": 6.1,
+        "cpu_highest": 22.8,
+        "memory_highest_mb": 53.9
+      },
+      {
+        "service": "api",
+        "cpu_average": 3.4,
+        "cpu_highest": 20.3,
+        "memory_highest_mb": 83.8
+      },
+      {
+        "service": "grafana",
+        "cpu_average": 2.6,
+        "cpu_highest": 4.8,
+        "memory_highest_mb": 311.6
+      },
+      {
+        "service": "prometheus",
+        "cpu_average": 2.5,
+        "cpu_highest": 10.5,
+        "memory_highest_mb": 99.0
+      },
+      {
+        "service": "alertmanager",
+        "cpu_average": 1.3,
+        "cpu_highest": 4.6,
+        "memory_highest_mb": 25.2
+      },
+      {
+        "service": "mailpit",
+        "cpu_average": 1.0,
+        "cpu_highest": 4.4,
+        "memory_highest_mb": 11.9
+      }
+    ],
+    "steady": [
+      {
+        "service": "postgres",
+        "cpu_average": 55.7,
+        "cpu_highest": 290.1,
+        "memory_highest_mb": 482.5
+      },
+      {
+        "service": "processor",
+        "cpu_average": 49.9,
+        "cpu_highest": 103.2,
+        "memory_highest_mb": 153.2
+      },
+      {
+        "service": "rabbitmq",
+        "cpu_average": 49.1,
+        "cpu_highest": 506.4,
+        "memory_highest_mb": 267.6
+      },
+      {
+        "service": "sftp",
+        "cpu_average": 31.8,
+        "cpu_highest": 65.9,
+        "memory_highest_mb": 109.3
+      },
+      {
+        "service": "delivery",
+        "cpu_average": 20.8,
+        "cpu_highest": 57.5,
+        "memory_highest_mb": 95.4
+      },
+      {
+        "service": "intake",
+        "cpu_average": 20.2,
+        "cpu_highest": 85.7,
+        "memory_highest_mb": 240.2
+      },
+      {
+        "service": "outbound",
+        "cpu_average": 18.5,
+        "cpu_highest": 56.7,
+        "memory_highest_mb": 192.7
+      },
+      {
+        "service": "erp-mock",
+        "cpu_average": 6.8,
+        "cpu_highest": 30.3,
+        "memory_highest_mb": 84.5
+      },
+      {
+        "service": "api",
+        "cpu_average": 4.0,
+        "cpu_highest": 26.1,
+        "memory_highest_mb": 87.1
+      },
+      {
+        "service": "prometheus",
+        "cpu_average": 1.9,
+        "cpu_highest": 9.3,
+        "memory_highest_mb": 128.7
+      },
+      {
+        "service": "grafana",
+        "cpu_average": 1.8,
+        "cpu_highest": 5.5,
+        "memory_highest_mb": 288.8
+      },
+      {
+        "service": "alertmanager",
+        "cpu_average": 0.9,
+        "cpu_highest": 5.0,
+        "memory_highest_mb": 30.8
+      },
+      {
+        "service": "mailpit",
+        "cpu_average": 0.7,
+        "cpu_highest": 4.7,
+        "memory_highest_mb": 9.3
+      }
+    ],
+    "burst": [
+      {
+        "service": "postgres",
+        "cpu_average": 237.4,
+        "cpu_highest": 481.7,
+        "memory_highest_mb": 493.7
+      },
+      {
+        "service": "processor",
+        "cpu_average": 72.4,
+        "cpu_highest": 106.8,
+        "memory_highest_mb": 193.5
+      },
+      {
+        "service": "rabbitmq",
+        "cpu_average": 67.5,
+        "cpu_highest": 539.4,
+        "memory_highest_mb": 269.4
+      },
+      {
+        "service": "intake",
+        "cpu_average": 46.3,
+        "cpu_highest": 127.5,
+        "memory_highest_mb": 231.5
+      },
+      {
+        "service": "sftp",
+        "cpu_average": 44.7,
+        "cpu_highest": 82.2,
+        "memory_highest_mb": 110.0
+      },
+      {
+        "service": "delivery",
+        "cpu_average": 34.5,
+        "cpu_highest": 61.6,
+        "memory_highest_mb": 99.2
+      },
+      {
+        "service": "outbound",
+        "cpu_average": 30.3,
+        "cpu_highest": 65.1,
+        "memory_highest_mb": 211.9
+      },
+      {
+        "service": "erp-mock",
+        "cpu_average": 9.3,
+        "cpu_highest": 33.5,
+        "memory_highest_mb": 91.9
+      },
+      {
+        "service": "api",
+        "cpu_average": 3.9,
+        "cpu_highest": 28.5,
+        "memory_highest_mb": 85.1
+      },
+      {
+        "service": "prometheus",
+        "cpu_average": 2.3,
+        "cpu_highest": 10.1,
+        "memory_highest_mb": 130.7
+      },
+      {
+        "service": "grafana",
+        "cpu_average": 2.1,
+        "cpu_highest": 6.9,
+        "memory_highest_mb": 289.6
+      },
+      {
+        "service": "mailpit",
+        "cpu_average": 1.2,
+        "cpu_highest": 6.0,
+        "memory_highest_mb": 8.8
+      },
+      {
+        "service": "alertmanager",
+        "cpu_average": 1.0,
+        "cpu_highest": 5.4,
+        "memory_highest_mb": 29.2
+      }
+    ]
+  },
+  "warnings_and_errors": {
+    "api": {
+      "WARNING hub_api.app no metrics from the database": 69
+    },
+    "outbound": {
+      "WARNING hub_outbound.service <partner>: can't write to the outbox, will try again: ConnectionLost('Connection lost')": 35,
+      "WARNING hub_outbound.service <partner>: can't write to the outbox, will try again: ConnectionResetError(104, 'Connection reset by peer')": 1
+    },
+    "intake": {
+      "WARNING hub_intake.service <partner>: can't read the inbox: ConnectionLost('Connection lost')": 994,
+      "WARNING hub_intake.service <partner>: can't read the inbox: ConnectionResetError(104, 'Connection reset by peer')": 84
+    },
+    "processor": {
+      "ERROR hub_common.worker message b'{\"interchange_id\": \"<id>\"}' failed, it will be tried again": 65
+    }
+  },
+  "settled": true,
+  "count": [
+    "58400 files sent, 604 of them second copies",
+    "153661 good messages, 153661 documents in the ERP",
+    "3194 messages with an error",
+    "48907 order responses, 48907 confirmed",
+    "57796 CONTRL answers",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": []
+}

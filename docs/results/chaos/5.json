@@ -1,0 +1,69 @@
+{
+  "number": 5,
+  "title": "Corrupted, truncated and half-uploaded files",
+  "expected": "Every damaged file is rejected with an answer. Half an upload isn't touched while it has its .tmp name. The traffic goes on.",
+  "action": "Upload ten files with random bytes, ten that end too early, one that stops half way, and one that is written slowly under its final name.",
+  "started": "2026-12-27 19:10",
+  "diary": [
+    [
+      0.0,
+      "steady traffic, 5 messages a second from partners A and B"
+    ],
+    [
+      31.1,
+      "uploaded ten files with random bytes in them, and ten that end too early"
+    ],
+    [
+      32.8,
+      "an upload stopped half way, still under its .tmp name"
+    ],
+    [
+      32.8,
+      "as expected: 20 of 20 damaged files are rejected"
+    ],
+    [
+      47.8,
+      "as expected: the hub doesn't touch it"
+    ],
+    [
+      47.8,
+      "the partner uploads it again, completely"
+    ],
+    [
+      48.9,
+      "as expected: PO-tqpuh9h is in the ERP exactly once"
+    ],
+    [
+      49.0,
+      "another partner system writes slowly, straight under the final name"
+    ],
+    [
+      57.0,
+      "as expected: the half file is rejected, not half processed"
+    ],
+    [
+      57.0,
+      "the partner sees the negative CONTRL and sends the file again"
+    ],
+    [
+      60.2,
+      "as expected: PO-tqpuh9c is in the ERP exactly once"
+    ],
+    [
+      80.8,
+      "recovered: nothing was held up for more than 15 seconds"
+    ]
+  ],
+  "recovery_seconds": 0.0,
+  "count": [
+    "184 files sent, 1 of them second copies",
+    "564 good messages, 564 documents in the ERP",
+    "0 messages with an error",
+    "276 order responses, 276 confirmed",
+    "183 CONTRL answers",
+    "4 s from upload to ERP for the slowest one",
+    "nothing lost, nothing twice, everything as expected"
+  ],
+  "problems": [],
+  "screenshot": "5-overview.png"
+}

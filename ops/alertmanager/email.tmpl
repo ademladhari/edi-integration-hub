@@ -1,0 +1,31 @@
+{{/* The email about an alert: what is wrong, since when, and the page that says what to do. */}}
+
+{{ define "hub.subject" }}{{ if eq .Status "firing" }}ALERT{{ else }}Over{{ end }}: {{ .GroupLabels.alertname }}{{ end }}
+
+{{ define "hub.text" }}
+{{- range .Alerts.Firing }}
+{{ .Annotations.summary }}
+  {{ .Labels.severity }}, since {{ .StartsAt.UTC.Format "2006-01-02 15:04 UTC" }}
+{{- with .Annotations.runbook_url }}
+  What to do: {{ . }}
+{{- end }}
+{{ end }}
+{{- range .Alerts.Resolved }}
+Over: {{ .Annotations.summary }}
+  from {{ .StartsAt.UTC.Format "2006-01-02 15:04" }} to {{ .EndsAt.UTC.Format "15:04 UTC" }}
+{{ end }}
+{{- end }}
+
+{{ define "hub.html" }}
+<div style="font-family: sans-serif; font-size: 15px; line-height: 1.5">
+{{ range .Alerts.Firing }}
+<p><strong>{{ .Annotations.summary }}</strong><br>
+{{ .Labels.severity }}, since {{ .StartsAt.UTC.Format "2006-01-02 15:04 UTC" }}
+{{ with .Annotations.runbook_url }}<br><a href="{{ . }}">What to do</a>{{ end }}</p>
+{{ end }}
+{{ range .Alerts.Resolved }}
+<p>Over: {{ .Annotations.summary }}<br>
+from {{ .StartsAt.UTC.Format "2006-01-02 15:04" }} to {{ .EndsAt.UTC.Format "15:04 UTC" }}</p>
+{{ end }}
+</div>
+{{ end }}

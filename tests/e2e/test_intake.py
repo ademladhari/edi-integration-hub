@@ -1,8 +1,9 @@
 """Files in, and none lost or doubled when the intake container is killed."""
 
 import asyncio
+import shutil
 
-from tests.e2e.conftest import SAMPLES, Partner, Stack, eventually
+from tests.e2e.conftest import ROOT, SAMPLES, Partner, Stack, eventually
 
 FILES = 300
 
@@ -38,6 +39,24 @@ async def test_a_file_uploaded_twice_gives_one_duplicate(
 
     await eventually(both_have_the_number)
     assert len(await partner_a.files("/inbox/processed", run)) == 2
+
+
+async def test_a_mistake_in_one_partner_file_does_not_stop_the_others(
+    stack: Stack, partner_a: Partner, run: str
+) -> None:
+    folder = ROOT / "mappings" / "partners" / f"broken-{run}"
+    folder.mkdir()
+    try:
+        (folder / "partner.yaml").write_text("active: true\n")  # the name is missing
+        await asyncio.sleep(3)  # intake reads the folders every two seconds
+        await partner_a.upload_all(orders(run, 1))
+
+        async def delivered() -> None:
+            assert stack.statuses(run) == {"DELIVERED": 1}
+
+        await eventually(delivered)
+    finally:
+        shutil.rmtree(folder)
 
 
 async def test_a_killed_intake_loses_no_file_and_takes_none_twice(

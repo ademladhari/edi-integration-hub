@@ -1,6 +1,7 @@
 """Migrations and the promises that the tables themselves keep, on a real PostgreSQL."""
 
 import asyncio
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -23,6 +24,7 @@ from hub_common.models import (
     Partner,
     control_references,
 )
+from hub_common.partners import PartnerFolder, save_partners
 
 
 async def objects_in(url: str) -> set[str]:
@@ -49,6 +51,40 @@ async def test_services_that_start_together_can_all_migrate(empty_database: str)
     await asyncio.gather(*(migrate(empty_database) for _ in range(5)))
 
 
+async def test_older_despatch_advices_keep_their_order(empty_database: str) -> None:
+    """Migration 0002 fills the new column for messages that are already there."""
+    await migrate(empty_database, "0001", down=True)
+    engine = create_async_engine(empty_database)
+    async with engine.begin() as connection:
+        await connection.execute(text("INSERT INTO partners (id, name) VALUES ('old', 'Old')"))
+        file = uuid4()
+        await connection.execute(
+            text(
+                "INSERT INTO interchanges (id, partner_id, control_reference, sha256, archive_path,"
+                " size, source_name, source_modified) VALUES (:id, 'old', 'R', 'x', 'x', 1, 'x', 0)"
+            ),
+            {"id": file},
+        )
+        for position, kind, order in ((1, "DESADV", "PO-1"), (2, "DESADV", ""), (3, "ORDERS", "P")):
+            await connection.execute(
+                text(
+                    "INSERT INTO messages (id, interchange_id, position, partner_id, message_type,"
+                    " order_number, status, version)"
+                    " VALUES (:id, :file, :position, 'old', :kind, :order, 'MAPPED', 1)"
+                ),
+                {"id": uuid4(), "file": file, "position": position, "kind": kind, "order": order},
+            )
+    await migrate(empty_database)
+    async with engine.begin() as connection:
+        found = await connection.scalars(
+            text("SELECT despatched_orders FROM messages ORDER BY position")
+        )
+        assert list(found) == [["PO-1"], [], []]
+        for table in ("messages", "interchanges", "partners"):
+            await connection.execute(text(f"DELETE FROM {table}"))
+    await engine.dispose()
+
+
 async def test_the_models_match_the_migrations(database: str) -> None:
     def differences(connection: Connection) -> list[Any]:
         return list(compare_metadata(MigrationContext.configure(connection), Base.metadata))
@@ -69,6 +105,19 @@ async def partner(session: AsyncSession) -> str:
     session.add(made)
     await session.commit()
     return made.id
+
+
+async def test_a_partner_with_a_broken_file_stays_as_it_was(
+    session: AsyncSession, partner: str
+) -> None:
+    other = f"partner-{uuid4().hex[:8]}"
+    folder = PartnerFolder(other, "Other", True, Path())
+    await save_partners(session, [folder], [partner])
+    await session.commit()
+    assert (await session.get_one(Partner, partner, populate_existing=True)).active
+    await save_partners(session, [folder], [])  # now the folder is really gone
+    await session.commit()
+    assert not (await session.get_one(Partner, partner, populate_existing=True)).active
 
 
 def interchange(partner: str, reference: str = "REF1", sha256: str = "a" * 64) -> Interchange:

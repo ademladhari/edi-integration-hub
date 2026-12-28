@@ -3,7 +3,7 @@
 RUN := uv run --locked
 COMPOSE := docker compose --env-file .env -f ops/docker-compose.yml
 
-.PHONY: help install format lint typecheck test integration specs schemas keys up smoke send status logs down e2e
+.PHONY: help install format lint typecheck test integration specs schemas generator-check sim-partners simulate loadtest load-profile chaos keys up smoke send confirm demo-traffic alert-tests alert-drill status logs restart down e2e
 
 help:
 	@echo "install    install dependencies and the pre-commit hooks"
@@ -17,8 +17,19 @@ help:
 	@echo "up         start the local stack and wait until all of it is healthy"
 	@echo "smoke      check that every part of the running stack works"
 	@echo "send       upload a file as a partner: make send FILE=order.edi PARTNER=partner-b"
+	@echo "confirm    answer our order responses as the partners do; REFUSE=1 to refuse them"
+	@echo "demo-traffic  send files for some minutes: make demo-traffic MINUTES=2"
+	@echo "alert-tests  test the alert rules and check the settings of Alertmanager"
+	@echo "alert-drill  cause every alert on the running stack, about 25 minutes"
+	@echo "generator-check  does the validator find every error that the generator makes?"
+	@echo "sim-partners  create test partners, then make up: make sim-partners COUNT=10"
+	@echo "simulate   test partners trade with the hub, then everything is counted: RATE=5 MINUTES=1"
+	@echo "loadtest   80 minutes, needs ten test partners: make loadtest NAME=before"
+	@echo "load-profile  where the processor spends its time under a burst, 2 minutes"
+	@echo "chaos      break one thing at a time under traffic, 50 minutes: make chaos ONLY=3"
 	@echo "status     show the containers and their health"
-	@echo "logs       show the last log lines of every container"
+	@echo "logs       show the last log lines: make logs SERVICE=intake, or with SINCE=1h all of an hour"
+	@echo "restart    restart one service: make restart SERVICE=intake"
 	@echo "down       stop the stack and delete its data"
 	@echo "keys       create SSH keys and passwords, if missing (make up does this)"
 	@echo "e2e        end-to-end tests on the running stack, some of which stop services"
@@ -50,6 +61,30 @@ specs:
 schemas:
 	$(RUN) python -m edi_mapping.schemas docs/schemas
 
+TRADES := 12000
+generator-check:
+	$(RUN) python tools/generator/check.py --trades $(TRADES) --report docs/results/generator.md
+
+# COUNT=0 removes them again.
+COUNT := 10
+sim-partners:
+	$(RUN) python tools/generator/accounts.py $(COUNT)
+
+RATE := 5
+simulate:
+	$(RUN) python tools/generator/simulate.py --minutes $(MINUTES) --rate $(RATE)
+
+NAME := latest
+loadtest:
+	$(RUN) python tools/loadtest/run.py $(NAME)
+
+load-profile:
+	$(RUN) python tools/loadtest/stopwatch.py
+
+ONLY :=
+chaos:
+	$(RUN) python tools/chaos/chaos.py $(ONLY)
+
 keys:
 	$(RUN) python tools/stack/keys.py
 
@@ -63,11 +98,35 @@ PARTNER := partner-a
 send:
 	$(RUN) python tools/stack/send.py --new --partner $(PARTNER) $(FILE)
 
+# Without PARTNER=...: all of them.
+REFUSE :=
+confirm:
+	$(RUN) python tools/stack/confirm.py $(if $(filter command line,$(origin PARTNER)),$(PARTNER)) $(if $(REFUSE),--refuse)
+
+MINUTES := 2
+demo-traffic:
+	$(RUN) python tools/stack/traffic.py --minutes $(MINUTES)
+
+# Relative paths, because Git Bash on Windows would rewrite /etc/... into a Windows path.
+alert-tests: keys
+	$(COMPOSE) run --rm --no-deps -T --entrypoint promtool prometheus test rules ../etc/prometheus/tests/alerts.yml
+	$(COMPOSE) run --rm --no-deps -T --entrypoint amtool alertmanager check-config ../etc/alertmanager/alertmanager.yml
+
+# PART=messages or PART=services for one half of it, PART=partner for the shortest part.
+PART := all
+alert-drill:
+	$(RUN) python tools/stack/alert_drill.py $(PART)
+
 status:
 	$(COMPOSE) ps --all
 
+# Without a service: all of them.
+SERVICE :=
 logs:
-	$(COMPOSE) logs --tail 50
+	$(COMPOSE) logs $(if $(SINCE),--since $(SINCE),--tail 50) $(SERVICE)
+
+restart:
+	$(COMPOSE) restart $(SERVICE)
 
 # Deletes the containers, the network and all stored data. The keys and .env stay.
 down:

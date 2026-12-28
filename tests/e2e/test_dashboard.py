@@ -8,7 +8,7 @@ import httpx
 import pytest
 from playwright.async_api import Page, async_playwright, expect
 
-from tests.e2e.conftest import SAMPLES, Partner, Stack, eventually
+from tests.e2e.conftest import ROOT, SAMPLES, Partner, Stack, eventually
 from tests.e2e.test_delivery import erp
 from tests.e2e.test_intake import orders
 
@@ -73,7 +73,7 @@ async def test_a_new_file_appears_and_can_be_searched(
     await expect(page.get_by_text("No message fits these filters.")).to_be_visible()
     await partner_a.upload_all(orders(run, 3))
     rows = page.locator("tbody tr")
-    await expect(rows).to_have_count(3)  # without reloading the page
+    await expect(rows).to_have_count(6)  # orders and our responses, without reloading the page
     await expect(rows.filter(has_text="Delivered")).to_have_count(3)
     await page.get_by_label("Status").select_option("Rejected")
     await expect(page.get_by_text("No message fits these filters.")).to_be_visible()
@@ -93,7 +93,7 @@ async def test_the_page_of_a_delivered_message(
 ) -> None:
     await partner_a.upload_all(orders(run, 1))
     await search(page, run)
-    await page.get_by_role("link", name=f"{run}-0").click()
+    await page.get_by_role("link", name=f"{run}-0", exact=True).click()
     await expect(page.get_by_role("heading", name=f"Order {run}-0")).to_be_visible()
     track = page.get_by_role("list", name="Way through the hub")
     await expect(track.locator("[aria-current=step]")).to_contain_text("Delivered")
@@ -130,6 +130,27 @@ async def test_the_failing_value_is_highlighted(
     await expect(broken).to_contain_text("must be a number, not '5OO'")
     await expect(page.locator(".wrong")).to_have_count(1)
     await expect(page.get_by_text("Errors were reported.")).to_be_visible()
+
+
+async def test_broken_rules_are_shown_and_the_file_is_reprocessed(
+    page: Page, stack: Stack, partner_a: Partner, run: str
+) -> None:
+    rules = ROOT / "mappings" / "partners" / "partner-a" / "rules.yaml"
+    good = rules.read_bytes()
+    try:
+        rules.write_bytes(b"rules:\n  line-amuont: off\n")
+        await partner_a.upload_all(orders(run, 1))
+        await eventually(in_status(stack, run, FAILED=1))
+    finally:
+        rules.write_bytes(good)
+    await search(page, run)
+    await page.get_by_role("link", name=f"{run}-0").click()
+    await expect(page.get_by_text("unknown rules: line-amuont")).to_be_visible()
+    await expect(page.get_by_text("Correct rules.yaml, then reprocess.")).to_be_visible()
+    track = page.get_by_role("list", name="Way through the hub")
+    await expect(track).not_to_contain_text(re.compile("Validated.*Failed"))
+    await page.get_by_role("button", name="Reprocess").click()
+    await expect(track.locator("[aria-current=step]")).to_contain_text("Delivered")
 
 
 async def test_a_file_that_cannot_be_read_is_shown_with_the_place(
@@ -186,13 +207,18 @@ async def test_partner_cards(page: Page, stack: Stack, partner_a: Partner, run: 
 async def test_active_alerts_are_shown_on_every_page(page: Page, stack: Stack) -> None:
     alert = {
         "labels": {"alertname": "TestAlert", "severity": "critical"},
-        "annotations": {"summary": "Raised by a test"},
+        "annotations": {"summary": "Raised by a test", "runbook_url": "https://hub.test/page"},
     }
     port = stack.env["ALERTMANAGER_PORT"]
     async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}/api/v2") as alertmanager:
         (await alertmanager.post("/alerts", json=[alert])).raise_for_status()
-        banner = page.get_by_role("alert").get_by_text("Raised by a test")
-        await expect(banner).to_be_visible()
-        over = alert | {"endsAt": "2020-01-01T00:00:00Z"}
-        (await alertmanager.post("/alerts", json=[over])).raise_for_status()
+        banner = (
+            page.get_by_role("alert").get_by_role("listitem").filter(has_text="Raised by a test")
+        )
+        try:
+            link = banner.get_by_role("link", name="What to do")
+            await expect(link).to_have_attribute("href", "https://hub.test/page")
+        finally:
+            over = alert | {"endsAt": "2020-01-01T00:00:00Z"}
+            (await alertmanager.post("/alerts", json=[over])).raise_for_status()
         await expect(banner).to_have_count(0)

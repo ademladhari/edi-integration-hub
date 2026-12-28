@@ -20,6 +20,7 @@ from edi_core import (
     read_header,
     read_ordered_quantities,
     read_rule_settings,
+    read_verdict,
     serialize,
     validate,
 )
@@ -262,3 +263,60 @@ def test_routing_addresses_and_test_flag_carry_over(directory: Directory) -> Non
 def test_a_reference_that_is_too_long_is_refused(directory: Directory) -> None:
     with pytest.raises(AcknowledgementError, match="15 characters"):
         acknowledge(parse(ORDER), (), directory, "A" * 15, NOW)
+
+
+# --- What partners say about our files ------------------------------------------------------
+
+
+def verdict_on(text: str, directory: Directory) -> tuple[str, bool, tuple[str, ...]]:
+    """Read a CONTRL with these segments between UNH and UNT."""
+    count = text.count("'") + 2
+    file = parse(
+        b"UNB+UNOC:3+9521000000018:14+9522000000022:14+261225:1405+C1'UNH+1+CONTRL:D:3:UN'"
+        + text.encode()
+        + f"UNT+{count}+1'UNZ+1+C1'".encode()
+    )
+    assert validate(file, directory) == ()
+    verdict = read_verdict(file.messages[0], directory)
+    return verdict.reference, verdict.accepted, verdict.reasons
+
+
+OURS = "UCI+H00000007+9522000000022:14+9521000000018:14"
+
+
+@pytest.mark.parametrize("action", ["1", "2", "5", "7", "8"])
+def test_a_confirmation_is_read(action: str, directory: Directory) -> None:
+    """Partners use different codes for yes, also those that our own answers never contain."""
+    assert verdict_on(f"{OURS}+{action}'", directory) == ("H00000007", True, ())
+
+
+@pytest.mark.parametrize("action", ["3", "4", "6"])
+def test_a_refusal_of_the_whole_file_is_read(action: str, directory: Directory) -> None:
+    assert verdict_on(f"{OURS}+{action}+23+UNB+2:1'", directory) == (
+        *("H00000007", False),
+        ("Unknown Interchange sender",),
+    )
+
+
+def test_a_refusal_of_the_message_is_read_with_its_reasons(directory: Directory) -> None:
+    """The file as such is fine (7), but not the message in it (4)."""
+    text = f"{OURS}+7'UCM+1+ORDRSP:D:96A:UN+4'UCS+5+13'UCS+9'UCD+12+4:1'"
+    assert verdict_on(text, directory) == (
+        *("H00000007", False),
+        ("Missing (segment 5)", "Invalid value (segment 9, element 4)"),
+    )
+
+
+def test_a_refusal_of_a_group_is_read(directory: Directory) -> None:
+    text = f"{OURS}+7'UCF+1+9522000000022:14+9521000000018:14+4'"
+    assert verdict_on(text, directory)[1] is False
+
+
+def test_our_own_answers_can_be_read_back(directory: Directory) -> None:
+    for data, accepted in ((ORDER, True), (sample("business/order-line-amount"), False)):
+        subject, issues = examine(data, directory)
+        made = acknowledge(subject, issues, directory, "ACK1", NOW)
+        assert made is not None
+        verdict = read_verdict(made.messages[0], directory)
+        assert (verdict.accepted, bool(verdict.reasons)) == (accepted, not accepted)
+        assert verdict.reference == parse(data).header.value(5)
