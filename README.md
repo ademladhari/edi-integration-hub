@@ -1,12 +1,14 @@
 # EDI integration hub
 
+[![CI](https://github.com/ademladhari/edi-integration-hub/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ademladhari/edi-integration-hub/actions/workflows/ci.yml)
+
 A small, working EDI hub. It receives UN/EDIFACT D.96A orders, despatch advices and invoices
 from trading partners over SFTP, validates them, converts them to JSON for an ERP, sends
 acknowledgements and the ERP's order responses back, and recovers from failures.
 
 **Status: in development.** The pipeline runs from the partner's inbox to the ERP and back, with a
-dashboard to follow it and Grafana to watch it. It has passed a load test and nine failure tests. Full
-CI and a release pipeline come next.
+dashboard to follow it and Grafana to watch it. It has passed a load test and nine failure tests. A
+release pipeline comes next.
 [PLAN.md](PLAN.md) has the full plan and [docs/progress.md](docs/progress.md) shows what is done.
 
 All partners, companies and products are synthetic.
@@ -189,6 +191,10 @@ To work on the dashboard, run `npm install` and `npm run dev` in the `dashboard`
 API of the running stack.
 
 `make help` lists every target.
+
+Every pull request has to pass all of this on a new machine at GitHub: [ci.yml](.github/workflows/ci.yml) starts the
+whole stack there, sends files through it and uses the dashboard in a real browser. If a test fails, the run keeps the
+logs of every service. [Dependabot](.github/dependabot.yml) proposes newer versions once a week.
 
 ## Licence
 

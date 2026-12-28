@@ -3,8 +3,9 @@
 The live checklist for [PLAN.md](../PLAN.md). A step is ticked only after its "Done when" checks
 pass. Each check gets its command and a one-line result below.
 
-**Next:** step 23, full CI with integration tests. Still open for Adem: a good and a broken file through
-FileZilla (step 15), and reading two runbook pages and resending dead messages (step 18).
+**Next:** the pull request that proves step 23 on GitHub, then branch protection for `main` (Adem). Still open for
+Adem: a good and a broken file through FileZilla (step 15), and reading two runbook pages and resending dead
+messages (step 18).
 
 ## Phase 1 – EDI core library
 
@@ -187,7 +188,7 @@ Run on 2026-12-26 in the cloud container, against PostgreSQL 16 in Docker (the l
 | Tables match the models, sequence included | `make integration` | Pass |
 | Five services migrating at once | `make integration` | Pass, they wait for each other |
 | Two services changing one message | `make integration` | Pass, the second is refused and leaves no trace |
-| CI runs the migrations on a real PostgreSQL | job "Database tests" in `ci.yml` | Added, runs with the next push |
+| CI runs the migrations on a real PostgreSQL | job "Integration and end-to-end tests" in `ci.yml` | See step 23 |
 
 ### Step 10 – Intake service
 
@@ -462,3 +463,24 @@ Run on 2026-12-27 on Adem's PC, limited to 3.5 GHz.
 | Unit | `pytest tests/unit`, in three parts | Pass, 1,059 tests, 1 skipped |
 | Integration | `pytest tests/integration`, in five parts | Pass, 230 tests, 1 skipped |
 | End to end | `pytest tests/e2e` | Pass, 24 tests |
+
+### Step 23 – Full CI with integration tests
+
+Run on 2026-12-28 on Adem's PC, in a new Ubuntu 24.04 container with its own Docker, 4 CPUs and 8 GB of memory, like a
+machine at GitHub. It started from a fresh clone, without keys, images or data.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Build both images | the commands of the job, without GitHub's cache | Pass, 102 s |
+| The stack starts from nothing, with new keys | `make up smoke` | Pass, 13 containers healthy, 7 of 7 checks |
+| Integration | `make integration` | Pass, 231 tests in 5 min 4 s, also the one that Windows skips |
+| End to end, with the browser | `make e2e` | Pass, 24 tests in 4 min 26 s |
+| Alert rules | `make alert-tests` | Pass |
+| The logs of a failed run | the step "Collect the logs" | One file for each of the 13 containers, and none contains a password |
+| The workflow is valid | actionlint 1.7.12 | Pass |
+| Dependabot's settings are valid | its official schema | Pass |
+| "CI passed" refuses a job that failed, was skipped or was cancelled | its script, with each result | Pass |
+| No job is missing in "CI passed" | `pytest tests/unit/test_ci.py` | Pass |
+| Unit | `pytest tests/unit`, in three parts | Pass, 1,062 tests, 1 skipped |
+| A pull request shows every job green, with its time | GitHub Actions | **Open**, needs a push |
+| A failing test blocks the merge | a pull request with such a test | **Open**, needs a push and branch protection |

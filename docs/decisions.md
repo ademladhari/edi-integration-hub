@@ -397,7 +397,7 @@ for the version (D.3) and as a second source for the structure.
 ### Integration tests
 
 - **What:** `make integration` uses the servers of `make up`, but creates and drops a database of its
-  own. The CI job uses a PostgreSQL service container instead.
+  own. The CI job used a PostgreSQL service container instead, until step 23.
 - **pytest-asyncio** is new: the services are asynchronous, and pytest can't await tests by itself.
 
 ## Step 10 – Intake service
@@ -944,3 +944,41 @@ before it.
 - **What:** the archive removes its half-written file if storing fails.
 - **Why:** intake tries every waiting file every two seconds. Six minutes of a full disk left 36,285 empty files, and
   the experiment still passed, because it only counted messages. It now looks at the archive as well.
+
+## Step 23 – Full CI with integration tests
+
+### One job starts the whole stack
+
+- **What:** the job "Integration and end-to-end tests" builds the images, then runs `make up`, `make smoke`,
+  `make integration` and `make e2e`. These are the same commands as on a developer's computer.
+- **Why:** what CI tests is what people run. The separate job with only a PostgreSQL is gone, because
+  `make integration` runs the same database tests against the stack's own PostgreSQL.
+- **Rejected:** one job per kind of test. Each would have to build the images and start the stack again.
+
+### Branch protection asks for one check
+
+- **What:** the last job, "CI passed", needs all others and fails unless every one of them succeeded.
+- **Why:** the list of required checks lives in the GitHub settings, outside the repo. With one name there, a new
+  job is required as soon as it is in the workflow. A unit test makes sure that no job is forgotten.
+- **Careful:** the job runs with `if: always()`. Without it, a failure would skip the job, and GitHub counts a
+  skipped check as passed.
+
+### Pull requests and `main`, not every branch
+
+- **What:** CI runs for each push to a pull request and for what lands on `main`. The plan said "on every push".
+- **Why:** a push to a branch with an open pull request would start everything twice. Other branches can be
+  tested by hand (`workflow_dispatch`).
+
+### The cache for images
+
+- **What:** the images are built by Docker's own action, with their layers kept in GitHub's cache. `make up` uses the
+  same builder and finds them ready.
+- **Why:** without a cache, each run would install every Python and npm package again.
+
+### Dependabot waits a week
+
+- **What:** weekly pull requests for Python, npm, Docker, Compose and Actions. Small updates come together, major ones
+  one by one, and nothing that is younger than seven days.
+- **Why:** a broken or hijacked release is mostly noticed within days. Security updates don't wait.
+- **Not covered:** the versions of uv and gitleaks, which are written in the workflow. A unit test keeps uv and Node
+  the same in CI and in the image.

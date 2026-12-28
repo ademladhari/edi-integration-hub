@@ -1,0 +1,45 @@
+# Once a week, GitHub looks for newer versions and opens a pull request for each group below.
+# CI tests it like any other change. Major versions come one by one, because they can break things.
+# Security updates don't wait for the weekly day or for the cooldown.
+version: 2
+
+updates:
+  - package-ecosystem: uv # Python, all packages of the workspace
+    directory: /
+    schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin}
+    cooldown: {default-days: 7} # a broken or hijacked release is mostly found within days
+    commit-message: {prefix: chore, include: scope} # chore(deps): ...
+    groups:
+      python: {update-types: [minor, patch]}
+
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: chore, include: scope}
+    groups:
+      dashboard: {update-types: [minor, patch]}
+
+  - package-ecosystem: docker # the images that ours are built from
+    directories: [/ops/services, /ops/sftp]
+    schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: chore, include: scope}
+    ignore: # the version of Python is chosen in pyproject.toml, for everything at once
+      - {dependency-name: python, update-types: ["version-update:semver-major", "version-update:semver-minor"]}
+
+  - package-ecosystem: docker-compose # PostgreSQL, RabbitMQ, Prometheus, Grafana, ...
+    directory: /ops
+    schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: chore, include: scope}
+    groups:
+      stack: {update-types: [minor, patch]}
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: monday, time: "06:00", timezone: Europe/Berlin}
+    cooldown: {default-days: 7}
+    commit-message: {prefix: chore, include: scope}
+    groups:
+      actions: {update-types: [minor, patch]}

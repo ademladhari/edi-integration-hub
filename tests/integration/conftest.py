@@ -1,11 +1,10 @@
-"""Real services for the integration tests: those of `make up`, or a database named by CI.
+"""Real services for the integration tests: those of `make up`.
 
 Each run gets a database of its own, so it never touches the data of the running stack.
 """
 
 import base64
 import json
-import os
 import sys
 import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
@@ -38,8 +37,6 @@ def stack_settings() -> dict[str, str]:
 
 
 def server_url() -> str:
-    if url := os.environ.get("HUB_TEST_DATABASE_URL"):
-        return url
     env = stack_settings()
     return (
         f"postgresql+asyncpg://{env['POSTGRES_USER']}:{env['POSTGRES_PASSWORD']}"
